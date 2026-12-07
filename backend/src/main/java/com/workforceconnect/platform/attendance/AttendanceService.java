@@ -205,7 +205,7 @@ public class AttendanceService {
             "overtimeMultiplier", multiplier);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<Map<String,Object>> listTimesheets(Authentication auth, UUID tenantId, UUID demandId) {
         access.requireRole(auth, tenantId, "OWNER", "ADMIN", "MANAGER", "VIEWER");
         return jdbc.query("""
@@ -228,7 +228,7 @@ public class AttendanceService {
             },tenantId,demandId);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public String payrollCsv(Authentication auth, UUID tenantId, LocalDate from, LocalDate to) {
         access.requireRole(auth, tenantId, "OWNER", "ADMIN");
         if (from == null || to == null || to.isBefore(from) || to.isAfter(from.plusMonths(3)))
