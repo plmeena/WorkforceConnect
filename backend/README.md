@@ -27,6 +27,15 @@ Java 25 / Spring Boot modular monolith. All application endpoints require an OID
 | POST | `/api/v1/workers/me/offers/{offerId}/accept` | Accept an unexpired offer |
 | POST | `/api/v1/workers/me/offers/{offerId}/decline` | Decline a pending offer |
 | GET | `/api/v1/tenants/{tenantId}/shift-demands/{demandId}/staffing` | View confirmed staffing and pending offers |
+| POST | `/api/v1/workers/me/assignments/{assignmentId}/clock-in` | Clock in to a confirmed shift |
+| POST | `/api/v1/workers/me/attendance/{attendanceId}/breaks/start` | Start a paid or unpaid break |
+| POST | `/api/v1/workers/me/attendance/{attendanceId}/breaks/end` | End the active break |
+| POST | `/api/v1/workers/me/attendance/{attendanceId}/clock-out` | Clock out and calculate worked time |
+| POST | `/api/v1/workers/me/attendance/{attendanceId}/submit` | Submit timesheet for employer review |
+| GET | `/api/v1/tenants/{tenantId}/shift-demands/{demandId}/timesheets` | Review shift attendance and timesheets |
+| POST | `/api/v1/tenants/{tenantId}/timesheets/{attendanceId}/review` | Approve or reject a submitted timesheet |
+| PUT | `/api/v1/tenants/{tenantId}/timekeeping-policy` | Configure weekly overtime threshold and multiplier |
+| GET | `/api/v1/tenants/{tenantId}/payroll/export?from=YYYY-MM-DD&to=YYYY-MM-DD` | Export approved timesheets as CSV |
 
 Worker endpoints operate only on the authenticated user's worker profile. Tenant shift-demand endpoints require an active OWNER, ADMIN, MANAGER or RECRUITER membership. Demand creation verifies that employer and location belong to the tenant and that the supplied time zone matches the location.
 
@@ -36,13 +45,19 @@ Worker endpoints operate only on the authenticated user's worker profile. Tenant
 - V2: skills, worker skills, recurring availability, exceptions and shift demand.
 - V3: initial retail and restaurant skill taxonomy.
 - V4: worker marketplace visibility opt-in and shift assignments with database-enforced active time-overlap protection.
-- V5: offer expiry and response metadata, notification outbox and audit lookup index.
+- V5: offer expiry and response metadata, notification outbox and audit lookup index.\n- V6: attendance records, break intervals, timesheet review/pay calculations and tenant weekly-overtime policy.
 
 Worker skill updates are self-declared; no verification process is implemented. The matching API treats these skills as worker-declared evidence and labels candidates when skills are not verified. Availability is expanded from local wall-clock rules using each rule's IANA time zone. Overnight rules are supported; date-specific UNAVAILABLE exceptions subtract time and AVAILABLE exceptions add time. For daylight-saving transitions, nonexistent local times move forward to the first valid local time and ambiguous times use the earlier offset.
 
 Shift demands are created as DRAFT and can be published as OPEN if their start time is still in the future. The matching endpoint is read-only and requires an active tenant membership with OWNER, ADMIN, MANAGER or RECRUITER role. Workers are excluded from employer discovery unless they explicitly opt in using `PUT /api/v1/workers/me/marketplace-visibility` with `{"visible":true}`; the V4 default is private (`false`). It applies required skill/proficiency, full-shift availability and active-assignment overlap checks before ranking. The deterministic score is capped at 100: base 70, up to 20 for required-skill proficiency, 10 for full-shift availability and up to 10 for optional skills. It returns reason codes and aggregate exclusion counts; it never sends offers or creates assignments.
 
 V4 adds `shift_assignments` and a PostgreSQL exclusion constraint preventing overlapping OFFERED, RESERVED or CONFIRMED assignments for a worker. V5 implements employer-created offers, worker accept/decline, expiry, headcount checks and staffing summaries. Offer creation re-runs deterministic eligibility checks; employers cannot bypass skill, availability or marketplace opt-in rules. Acceptance locks the demand row before checking capacity, and the PostgreSQL exclusion constraint remains the final concurrent double-booking guard. Offer/response events are written transactionally to `notification_outbox`; no email, SMS or push delivery worker is included yet. Expired offers transition to EXPIRED when a worker lists offers or an employer creates a new offer for the demand.
+
+### Attendance and payroll workflow
+
+V6 allows the assigned worker to clock in up to two hours before the scheduled start, record multiple paid/unpaid breaks, clock out and submit a timesheet. Clock-out closes the assignment and calculates elapsed minutes less unpaid breaks. The employer OWNER, ADMIN or MANAGER reviews and approves/rejects submitted timesheets. Rejected timesheets can be corrected through resubmission. Approval calculates regular/overtime minutes using the tenant's weekly threshold (default 40 hours) and multiplier (default 1.5x), then persists estimated gross pay using the shift's hourly rate. OWNER/ADMIN can configure the weekly threshold (1–168 hours) and multiplier (1.0–5.0). Approved rows can be exported as CSV for a date range up to three months.
+
+Overtime is currently allocated in approval order across approved shifts within the shift's local Monday–Sunday workweek. This is an operational estimate, not a jurisdiction-aware wage-and-hour compliance engine: daily overtime, state/local rules, special premiums, rounding rules, meal-break compliance, tip credit, payroll tax and pay-period adjustments are not implemented. Payroll CSV is a payroll handoff, not a payment or tax filing.
 
 ## Run locally
 
@@ -69,4 +84,4 @@ Flyway applies versioned migrations at startup. Do not use production data or cr
 
 ## Production hardening still required
 
-Add integration tests (especially availability interval union/subtraction, daylight-saving boundaries, concurrent acceptance and GiST overlap conflicts), notification-outbox delivery workers, attendance and timesheets, fine-grained permissions, rate limiting, CORS policy, secrets management, skill verification workflows and operational monitoring. V5 persists outbox events only; it does not claim notifications have been delivered. Healthcare matching remains disabled until credentialing, expiration/revocation checks and privacy controls are implemented.
+Add integration tests (especially availability interval union/subtraction, daylight-saving boundaries, concurrent acceptance and GiST overlap conflicts), notification-outbox delivery workers, jurisdiction-aware wage-and-hour rules, fine-grained permissions, rate limiting, CORS policy, secrets management, skill verification workflows and operational monitoring. V5 persists outbox events only; it does not claim notifications have been delivered. Healthcare matching remains disabled until credentialing, expiration/revocation checks and privacy controls are implemented.
