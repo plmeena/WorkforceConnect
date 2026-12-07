@@ -11,14 +11,17 @@ import org.springframework.web.bind.annotation.*;
 public class WebhookSubscriptionController {
     private static final Set<String> EVENTS=Set.of("SHIFT_OFFERED","SHIFT_ACCEPTED","SHIFT_DECLINED",
         "TIMESHEET_SUBMITTED","TIMESHEET_REJECTED","TIMESHEET_APPROVED");
-    private final JdbcTemplate jdbc;private final TenantAccessService access;
-    public WebhookSubscriptionController(JdbcTemplate jdbc,TenantAccessService access){this.jdbc=jdbc;this.access=access;}
+    private final JdbcTemplate jdbc;private final TenantAccessService access;private final Set<String> allowedHosts;
+    public WebhookSubscriptionController(JdbcTemplate jdbc,TenantAccessService access,
+            @org.springframework.beans.factory.annotation.Value("${workforceconnect.webhooks.allowed-hosts:}") String allowedHosts){
+        this.jdbc=jdbc;this.access=access;this.allowedHosts=Arrays.stream(allowedHosts.split(",")).map(String::trim).map(String::toLowerCase).filter(v->!v.isBlank()).collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
     public record CreateRequest(String targetUrl,String secretReference,List<String> eventTypes){}
 
     @PostMapping
     public Map<String,Object> create(Authentication auth,@PathVariable UUID tenantId,@RequestBody CreateRequest body) throws Exception {
         UUID actor=access.requireRole(auth,tenantId,"OWNER","ADMIN");
-        URI uri=WebhookDispatcher.validatePublicHttpsUrl(body.targetUrl());
+        URI uri=WebhookDispatcher.validatePublicHttpsUrl(body.targetUrl(),allowedHosts);
         if(body.secretReference()==null || !body.secretReference().startsWith("arn:aws:secretsmanager:"))
             throw new IllegalArgumentException("secretReference must be an AWS Secrets Manager secret ARN");
         if(body.eventTypes()==null || body.eventTypes().isEmpty() || body.eventTypes().stream().anyMatch(e->!EVENTS.contains(e)))
