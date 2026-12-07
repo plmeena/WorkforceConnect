@@ -132,17 +132,13 @@ public class AttendanceService {
             return Map.of("attendanceId", attendanceId, "status", "REJECTED");
         }
 
-        jdbc.query("SELECT tenant_id FROM tenant_timekeeping_policies WHERE tenant_id=? FOR UPDATE",
-            rs -> rs.next(), tenantId);
+        jdbc.update("INSERT INTO tenant_timekeeping_policies(tenant_id) VALUES (?) ON CONFLICT DO NOTHING", tenantId);
         Map<String,Object> policy = jdbc.query("""
             SELECT weekly_overtime_threshold_minutes, overtime_multiplier
-            FROM tenant_timekeeping_policies WHERE tenant_id=?
+            FROM tenant_timekeeping_policies WHERE tenant_id=? FOR UPDATE
             """, rs -> rs.next() ? Map.of("threshold", rs.getInt(1), "multiplier", rs.getBigDecimal(2)) : null,
             tenantId);
-        if (policy == null) {
-            jdbc.update("INSERT INTO tenant_timekeeping_policies(tenant_id) VALUES (?) ON CONFLICT DO NOTHING", tenantId);
-            policy = Map.of("threshold", 2400, "multiplier", new BigDecimal("1.50"));
-        }
+        if (policy == null) throw new IllegalStateException("Tenant timekeeping policy is unavailable");
         int worked = ((Number)record.get("workedMinutes")).intValue();
         ZoneId zone = ZoneId.of((String)record.get("timezone"));
         LocalDate weekDate = ((Instant)record.get("startsAt")).atZone(zone).toLocalDate()
@@ -254,7 +250,7 @@ public class AttendanceService {
             SELECT ar.id,ar.tenant_id,ar.worker_id,ar.shift_assignment_id,ar.status,ar.clocked_in_at,
                 sa.shift_demand_id,tm.user_id AS employer_user_id
             FROM attendance_records ar JOIN shift_assignments sa ON sa.id=ar.shift_assignment_id
-            JOIN tenant_memberships tm ON tm.tenant_id=ar.tenant_id AND tm.role IN ('OWNER','ADMIN','MANAGER') AND tm.status='ACTIVE'
+            JOIN tenant_memberships tm ON tm.tenant_id=ar.tenant_id AND tm.role = 'OWNER' AND tm.status='ACTIVE'
             WHERE ar.id=? AND ar.worker_id=(SELECT id FROM worker_profiles WHERE user_id=?)
             ORDER BY tm.created_at LIMIT 1 FOR UPDATE OF ar
             """,rs->rs.next()?Map.of("tenantId",rs.getObject("tenant_id",UUID.class),"workerId",rs.getObject("worker_id",UUID.class),
