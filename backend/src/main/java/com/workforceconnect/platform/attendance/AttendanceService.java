@@ -100,7 +100,7 @@ public class AttendanceService {
             throw new IllegalStateException("Only a clocked-out or rejected timesheet can be submitted");
         jdbc.update("""
             UPDATE attendance_records SET status='SUBMITTED', worker_submitted_at=now(),
-                review_note=NULL, updated_at=now() WHERE id=?
+                review_note=NULL, employer_reviewed_at=NULL, reviewed_by=NULL, updated_at=now() WHERE id=?
             """, attendanceId);
         enqueue((UUID)record.get("tenantId"), (UUID)record.get("employerUserId"),
             "TIMESHEET_SUBMITTED", attendanceId);
