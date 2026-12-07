@@ -105,6 +105,10 @@ export default function Home() {
     await run(() => api<MatchResult>(`/api/v1/tenants/${tenantId}/shift-demands/${demandId}/matches?limit=50`), "Eligible candidates loaded.", setMatches);
   }
 
+  async function loadStaffing() {
+    await run(() => api<Record<string, unknown>>(`/api/v1/tenants/${tenantId}/shift-demands/${demandId}/staffing`), "Staffing snapshot refreshed.", setStaffing);
+  }
+
   async function sendOffer(worker: string) {
     await run(() => api(`/api/v1/tenants/${tenantId}/shift-demands/${demandId}/offers`, { method: "POST", body: JSON.stringify({ workerId: worker }) }), "Shift offer sent.");
   }
