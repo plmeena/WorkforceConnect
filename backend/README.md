@@ -95,13 +95,13 @@ cd backend
 mvn spring-boot:run
 ```
 
-Flyway applies versioned migrations at startup. Do not use production data or credentials locally. The GitHub Actions backend workflow runs `mvn verify` on Java 25 with PostgreSQL 16 and executes a clean-database migration smoke test through V8.
+Flyway applies versioned migrations at startup. Do not use production data or credentials locally. The GitHub Actions backend workflow runs `mvn verify` on Java 25 with PostgreSQL 16 and executes a clean-database migration smoke test through V9.
 
 ## Milestone 7 provider configuration and limitations
 
 Enable AWS adapters with `AWS_INTEGRATIONS_ENABLED=true` and an AWS SDK default credential chain/role authorized for SNS publish and Secrets Manager `GetSecretValue`. Enable outbox delivery with `NOTIFICATIONS_ENABLED=true`; enable webhook delivery with `WEBHOOKS_ENABLED=true`. Configure `WEBHOOK_ALLOWED_HOSTS` as an exact comma-separated hostname allowlist. Each webhook subscription references an AWS Secrets Manager secret ARN containing its HMAC-SHA256 signing key. Webhook requests use HTTPS/443 only, no redirects, public-DNS checks, host allowlisting, signatures, delivery IDs and bounded exponential retries. Production should additionally enforce network egress policy and pin outbound DNS at the egress proxy to mitigate DNS rebinding.
 
-SMS requires an E.164 worker phone number with `phone_verified_at` set only by a trusted verification process. This repository does not yet expose an OTP phone-verification workflow. Push registration expects an AWS SNS mobile platform endpoint ARN created by a trusted mobile-app/SNS registration flow. Notification routing currently chooses one primary channel (email, then verified SMS, then push); in-app delivery is recorded as skipped because an inbox UI is not implemented.
+SMS requires an E.164 worker phone number. Workers can request a six-digit OTP by SMS and confirm it through `/api/v1/workers/me/phone-verification` and `/confirm`; codes expire after ten minutes, requests are throttled to one per minute, and five incorrect attempts exhaust a challenge. Set `PHONE_VERIFICATION_PEPPER` to a high-entropy secret. A changed phone number automatically clears the verified timestamp. Push registration expects an AWS SNS mobile platform endpoint ARN created by a trusted mobile-app/SNS registration flow. Notification routing currently chooses one primary channel (email, then verified SMS, then push); in-app delivery is recorded as skipped because an inbox UI is not implemented.
 
 Calendar integration is a revocable, token-protected read-only ICS feed. The feed token is shown once and stored only as a SHA-256 hash. Payroll integration currently supports an idempotent CSV handoff adapter with checksum/job metadata; it does not push payroll into ADP, Workday or another payroll provider. `GENERIC_HRIS` is a registry placeholder, not a completed HRIS synchronization adapter. Provider-specific OAuth, HRIS import/reconciliation, payroll write-back, and calendar two-way sync remain future work. Never store integration credentials in the database; `secret_reference` must point to a managed secret store.
 
