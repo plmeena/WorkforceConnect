@@ -3,14 +3,11 @@ package com.workforceconnect.platform.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.oauth2.jwt.JwtDecoders;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
-import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtDecoders;
+import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
 public class SecurityConfig {
@@ -23,17 +20,15 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
-                .anyRequest().authenticated());
-        if (issuerUri != null && !issuerUri.isBlank()) {
-            http.oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()));
-        }
+                .anyRequest().authenticated())
+            .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> {}));
         return http.build();
     }
 
     @Bean
     JwtDecoder jwtDecoder() {
         if (issuerUri == null || issuerUri.isBlank()) {
-            return token -> { throw new IllegalStateException("Set OIDC_ISSUER_URI to enable JWT authentication."); };
+            throw new IllegalStateException("OIDC_ISSUER_URI must be set. Configure an OIDC issuer before starting the API.");
         }
         return JwtDecoders.fromIssuerLocation(issuerUri);
     }
