@@ -1,5 +1,4 @@
 import type { NextAuthOptions } from "next-auth";
-import type { OAuthConfig } from "next-auth/providers";
 import type { JWT } from "next-auth/jwt";
 
 type OIDCProfile = {
@@ -18,7 +17,7 @@ if (!issuer || !clientId || !clientSecret) {
   throw new Error("OIDC_ISSUER_URL, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET must be configured on the server.");
 }
 
-const workforceConnectProvider: OAuthConfig<OIDCProfile> = {
+const workforceConnectProvider = {
   id: "workforceconnect",
   name: "WorkforceConnect SSO",
   type: "oauth",
@@ -28,7 +27,7 @@ const workforceConnectProvider: OAuthConfig<OIDCProfile> = {
   authorization: { params: { scope: "openid profile email" } },
   idToken: true,
   checks: ["pkce", "state"],
-  profile(profile) {
+  profile(profile: OIDCProfile) {
     return {
       id: profile.sub,
       name: profile.name ?? profile.preferred_username ?? null,
@@ -36,7 +35,7 @@ const workforceConnectProvider: OAuthConfig<OIDCProfile> = {
       image: profile.picture ?? null
     };
   }
-};
+} as unknown as NextAuthOptions["providers"][number];
 
 export const authOptions: NextAuthOptions = {
   providers: [workforceConnectProvider],
