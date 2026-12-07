@@ -26,7 +26,7 @@ API-first, domain-oriented architecture with independently deployable services i
 | Notification | Email, SMS, push and in-app delivery |
 | Billing | Subscription and marketplace fees when monetization is enabled |
 
-## Communication
+## Notifications and integrations\nNotification events are written to the transactional outbox. The scheduled dispatcher claims work in bounded batches, records attempts, retries with bounded exponential backoff and recovers stale processing claims. SMTP email is the first concrete channel; SMS and push require provider adapters and verified contact/device enrollment. User channel preferences are stored separately from event creation. Integration credentials belong in a managed secret store and database rows hold references only. Webhook delivery must add HTTPS-only targets, DNS/IP validation against SSRF, signed payloads, delivery retries and replay protection before production enablement. Payroll/HRIS/calendar providers are adapter boundaries; CSV remains the supported payroll handoff until a provider adapter is certified.\n\n## Communication
 REST/JSON for user-facing commands and queries. Events for asynchronous lifecycle work. Use transactional outbox, idempotent consumers, bounded retries, dead-letter handling, schema compatibility and correlation IDs.
 
 ## Matching pipeline
