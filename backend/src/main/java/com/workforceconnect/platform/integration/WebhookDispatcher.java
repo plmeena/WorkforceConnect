@@ -50,7 +50,8 @@ public class WebhookDispatcher {
             LEFT JOIN webhook_delivery_attempts d
               ON d.subscription_id=s.id AND d.outbox_id=o.id
             WHERE s.status='ACTIVE'
-              AND (d.id IS NULL OR (d.status='FAILED' AND d.next_attempt_at<=now() AND d.attempts<8))
+              AND (d.id IS NULL OR (d.status='FAILED' AND d.next_attempt_at<=now() AND d.attempts<8)
+                   OR (d.status='PROCESSING' AND d.attempted_at<now()-interval '5 minutes' AND d.attempts<8))
             ORDER BY o.created_at,s.created_at
             LIMIT ?
             """,(rs,n)->{
@@ -72,8 +73,8 @@ public class WebhookDispatcher {
             VALUES (?,?,'PROCESSING',1)
             ON CONFLICT(subscription_id,outbox_id) DO UPDATE SET status='PROCESSING',
                 attempts=webhook_delivery_attempts.attempts+1,attempted_at=now()
-            WHERE webhook_delivery_attempts.status='FAILED'
-              AND webhook_delivery_attempts.next_attempt_at<=now()
+            WHERE (webhook_delivery_attempts.status='FAILED' AND webhook_delivery_attempts.next_attempt_at<=now()
+                    OR webhook_delivery_attempts.status='PROCESSING' AND webhook_delivery_attempts.attempted_at<now()-interval '5 minutes')
               AND webhook_delivery_attempts.attempts<8
             RETURNING id
             """,rs->rs.next()?rs.getObject(1,UUID.class):null,subscription,outbox);
