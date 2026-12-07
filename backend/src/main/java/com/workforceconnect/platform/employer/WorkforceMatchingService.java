@@ -25,7 +25,7 @@ public class WorkforceMatchingService {
         this.access = access;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Map<String, Object> findMatches(Authentication auth, UUID tenantId, UUID demandId, int limit) {
         access.requireRole(auth, tenantId, "OWNER", "ADMIN", "MANAGER", "RECRUITER");
         Demand demand = jdbc.query("""
