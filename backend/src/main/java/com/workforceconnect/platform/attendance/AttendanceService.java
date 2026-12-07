@@ -95,6 +95,31 @@ public class AttendanceService {
     }
 
     @Transactional
+    public Map<String,Object> correctRejectedTimesheet(Authentication auth, UUID attendanceId,
+            Instant correctedClockIn, Instant correctedClockOut) {
+        UUID userId = identity.resolveOrCreate(auth);
+        Map<String,Object> record = lockWorkerAttendance(attendanceId, userId);
+        if (!"REJECTED".equals(record.get("status")))
+            throw new IllegalStateException("Only a rejected timesheet can be corrected");
+        if (correctedClockIn == null || correctedClockOut == null || !correctedClockOut.isAfter(correctedClockIn))
+            throw new IllegalArgumentException("Corrected clock-out must be after corrected clock-in");
+        Map<String,Object> totals = calculateMinutes(attendanceId, correctedClockIn, correctedClockOut);
+        int elapsed = (int)Duration.between(correctedClockIn, correctedClockOut).toMinutes();
+        if (((Number)totals.get("unpaidBreakMinutes")).intValue() > elapsed)
+            throw new IllegalArgumentException("Unpaid breaks cannot exceed the corrected shift duration");
+        jdbc.update("""
+            UPDATE attendance_records SET clocked_in_at=?, clocked_out_at=?,
+                total_break_minutes=?, worked_minutes=?, updated_at=now()
+            WHERE id=? AND status='REJECTED'
+            """, correctedClockIn, correctedClockOut, totals.get("unpaidBreakMinutes"),
+            totals.get("workedMinutes"), attendanceId);
+        audit((UUID)record.get("tenantId"), userId, "TIMESHEET_CORRECTED", attendanceId);
+        return Map.of("attendanceId", attendanceId, "status", "REJECTED",
+            "clockedInAt", correctedClockIn.toString(), "clockedOutAt", correctedClockOut.toString(),
+            "workedMinutes", totals.get("workedMinutes"));
+    }
+
+    @Transactional
     public Map<String,Object> submitTimesheet(Authentication auth, UUID attendanceId) {
         UUID userId = identity.resolveOrCreate(auth);
         Map<String,Object> record = lockWorkerAttendance(attendanceId, userId);
