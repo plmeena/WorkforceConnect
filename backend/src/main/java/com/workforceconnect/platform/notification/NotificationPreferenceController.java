@@ -47,7 +47,8 @@ public class NotificationPreferenceController {
         boolean push=Boolean.TRUE.equals(body.pushEnabled());
         boolean inApp=body.inAppEnabled()==null || body.inAppEnabled();
         String zone=body.timezone()==null || body.timezone().isBlank()?"UTC":body.timezone();
-        ZoneId.of(zone);
+        try { ZoneId.of(zone); }
+        catch (java.time.DateTimeException ex) { throw new IllegalArgumentException("Invalid IANA time zone: " + zone); }
         jdbc.update("""
             INSERT INTO user_notification_preferences(user_id,email_enabled,sms_enabled,push_enabled,in_app_enabled,timezone)
             VALUES (?,?,?,?,?,?)
