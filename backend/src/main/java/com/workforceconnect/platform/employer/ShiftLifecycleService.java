@@ -5,6 +5,7 @@ import java.util.*;
 import com.workforceconnect.platform.identity.IdentityService;
 import com.workforceconnect.platform.tenant.TenantAccessService;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -116,7 +117,7 @@ public class ShiftLifecycleService {
                 "status", rs.getString("status"),
                 "expiresAt", rs.getTimestamp("offer_expires_at") == null ? Instant.EPOCH : rs.getTimestamp("offer_expires_at").toInstant()
             ) : null, offerId, workerId);
-        if (offer == null) throw new IllegalArgumentException("Offer not found");
+        if (offer == null) throw new AccessDeniedException("Offer is not available to this worker");
         UUID tenantId = (UUID)offer.get("tenantId");
         UUID demandId = (UUID)offer.get("demandId");
         lockDemand(tenantId, demandId);
@@ -127,18 +128,29 @@ public class ShiftLifecycleService {
         }
         if (accept) {
             Map<String,Object> demand = demandState(tenantId, demandId);
-            if (!"OPEN".equals(demand.get("status")) || !((Instant)demand.get("startsAt")).isAfter(Instant.now()))
-                throw new IllegalStateException("Shift is no longer open for acceptance");
-            if (countConfirmed(demandId) >= ((Number)demand.get("headcount")).intValue())
-                throw new IllegalStateException("All positions for this shift have been filled");
+            if (!"OPEN".equals(demand.get("status")) || !((Instant)demand.get("startsAt")).isAfter(Instant.now())) {
+                jdbc.update("UPDATE shift_assignments SET status='EXPIRED', responded_at=now(), updated_at=now() WHERE id=?", offerId);
+                return Map.of("offerId", offerId, "demandId", demandId, "status", "EXPIRED",
+                    "reason", "SHIFT_NO_LONGER_OPEN");
+            }
+            if (countConfirmed(demandId) >= ((Number)demand.get("headcount")).intValue()) {
+                jdbc.update("UPDATE shift_assignments SET status='EXPIRED', responded_at=now(), updated_at=now() WHERE id=?", offerId);
+                return Map.of("offerId", offerId, "demandId", demandId, "status", "EXPIRED",
+                    "reason", "SHIFT_ALREADY_FILLED");
+            }
             jdbc.update("""
                 UPDATE shift_assignments SET status='CONFIRMED', responded_at=now(),
                     worker_note=?, updated_at=now() WHERE id=? AND status='OFFERED'
                 """, note, offerId);
             int confirmed = countConfirmed(demandId);
-            if (confirmed >= ((Number)demand.get("headcount")).intValue())
+            if (confirmed >= ((Number)demand.get("headcount")).intValue()) {
                 jdbc.update("UPDATE shift_demands SET status='FILLED', updated_at=now() WHERE id=? AND tenant_id=?",
                     demandId, tenantId);
+                jdbc.update("""
+                    UPDATE shift_assignments SET status='EXPIRED', updated_at=now()
+                    WHERE shift_demand_id=? AND status='OFFERED' AND id<>?
+                    """, demandId, offerId);
+            }
             enqueueWorkerEvent(tenantId, workerId, "SHIFT_ACCEPTED", offerId, demandId);
             audit(tenantId, userId, "SHIFT_OFFER_ACCEPTED", "SHIFT_ASSIGNMENT", offerId);
             return Map.of("offerId", offerId, "demandId", demandId, "status", "CONFIRMED",
