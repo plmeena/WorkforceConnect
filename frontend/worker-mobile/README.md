@@ -12,15 +12,19 @@ Configure an OIDC **public/native client** with Authorization Code + PKCE and th
 
 - OIDC discovery and Authorization Code + PKCE sign-in.
 - Access token storage using platform secure storage.
-- Worker shift-offer list.
-- Accept / decline actions using the existing worker APIs.
+- Worker shift-offer list with accept / decline actions.
+- Worker profile create/update and profile hydration on app launch.
+- Active skill catalogue, saved skill hydration, proficiency selection and replacement.
+- Recurring weekly availability creation and saved-rule listing using the device IANA timezone.
+- Marketplace visibility opt-in / opt-out.
 - Sign-out removes the locally stored access token.
 
 ## Next mobile increments
 
-- Refresh-token rotation using the provider's supported native-client policy and secure storage.
-- Profile, skills, availability and marketplace-visibility screens.
+- Refresh-token rotation and revocation using the provider's supported native-client policy and secure storage.
+- Edit/delete availability rules and date-specific availability exceptions.
+- Phone verification, push notification registration and deep links into offers.
 - Push notification registration and deep links into offers.
 - Offline-safe UX, accessibility, device testing and app-store build/signing.
 
-The app is a starter, not a store-ready release. Configure the backend CORS policy only for web origins; native apps call the API directly. Backend tenant, identity and eligibility controls remain authoritative.
+The app is a starter, not a store-ready release. Saved profile/skills/availability are loaded through the authenticated worker read endpoints. Profile and availability rules can be created/updated as supported by the API; availability rule editing/deletion is not yet exposed in the app. Configure the backend CORS policy only for web origins; native apps call the API directly. Backend tenant, identity and eligibility controls remain authoritative.
