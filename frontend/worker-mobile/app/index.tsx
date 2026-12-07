@@ -10,7 +10,7 @@ const clientId = process.env.EXPO_PUBLIC_OIDC_CLIENT_ID ?? "";
 const redirectUri = AuthSession.makeRedirectUri({ scheme:"workforceconnect" });
 
 export default function WorkerHome() {
-  const discovery = AuthSession.useAutoDiscovery(issuer);
+  const discovery = AuthSession.useAutoDiscovery(issuer || "https://invalid.example.test");
   const [request,response,promptAsync] = AuthSession.useAuthRequest({
     clientId, redirectUri, responseType:AuthSession.ResponseType.Code,
     scopes:["openid","profile","email"], usePKCE:true
@@ -61,7 +61,7 @@ export default function WorkerHome() {
     <Text style={styles.eyebrow}>WORKER APP</Text><Text style={styles.title}>Your work, on your schedule.</Text>
     <Text style={styles.subtitle}>Manage shift offers and stay connected to work opportunities.</Text>
     <View style={styles.status}><Text style={styles.statusText}>{message}</Text></View>
-    {!signedIn ? <Pressable style={styles.primary} disabled={!request||!discovery||busy} onPress={()=>promptAsync()}><Text style={styles.primaryText}>Sign in securely</Text></Pressable> : <>
+    {!signedIn ? <Pressable style={styles.primary} disabled={!issuer||!clientId||!request||!discovery||busy} onPress={()=>promptAsync()}><Text style={styles.primaryText}>Sign in securely</Text></Pressable> : <>
       <View style={styles.sectionRow}><Text style={styles.sectionTitle}>Your shift offers</Text><Pressable onPress={refreshOffers}><Text style={styles.link}>Refresh</Text></Pressable></View>
       {busy&&<ActivityIndicator color="#087f78"/>}
       {offers.map(offer=><View style={styles.offer} key={offer.offerId}>
