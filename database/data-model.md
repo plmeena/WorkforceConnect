@@ -1,35 +1,45 @@
-# Initial relational data model
+# WorkforceConnect relational data model
 
-Migration: `V1__identity_tenant_employer_worker.sql`
+Migrations: `V1__identity_tenant_employer_worker.sql`, `V2__skills_availability_and_shift_demand.sql`.
 
-## Entities
+## Core entities
 
 - `platform_users`: external OIDC identity mapping, keyed by issuer + subject.
-- `tenants`: organization-level isolation boundary.
-- `tenant_memberships`: user-to-tenant relationship and initial role.
-- `employer_accounts`: legal/display identity of an employer inside a tenant.
-- `employer_locations`: physical work locations with IANA time zone.
-- `worker_profiles`: platform-wide worker profile linked to a platform identity.
+- `tenants` and `tenant_memberships`: organization isolation and membership/roles.
+- `employer_accounts` and `employer_locations`: employer organizations and physical work locations.
+- `worker_profiles`: platform-wide worker identity/profile.
+- `skills`: shared skill taxonomy; `worker_skills` records worker-declared or verified proficiency.
+- `worker_availability_rules`: recurring weekly wall-clock availability, effective dates and IANA time zone.
+- `worker_availability_exceptions`: date-specific availability overrides.
+- `shift_demands`: employer staffing demand with location, time window, headcount, pay and lifecycle status.
+- `shift_demand_required_skills`: skills and minimum proficiency required by a demand.
 - `audit_events`: append-oriented audit event storage foundation.
+
+## Modeling decisions
+
+- OIDC issuer + subject is the stable external identity key; email is mutable profile data.
+- Worker profiles and skills are platform-wide to support cross-employer marketplace discovery. Tenant-specific employment relationships should be separate when internal workforce support is introduced.
+- Skills are initially self-declared. A self-declared skill must not satisfy a future policy that requires verified proficiency or a credential.
+- Recurring availability uses local wall-clock times plus an IANA time zone and effective dates. Do not store a recurring rule as a fixed UTC offset; daylight-saving changes require time-zone-aware evaluation.
+- Overnight recurring intervals are represented when end time is earlier than start time. Matching must expand them into concrete instants using the rule's time zone.
+- Date-specific exceptions override recurring availability for overlapping intervals. The matching service must define and test precedence, including daylight-saving gaps and overlaps.
+- Shift demand stores absolute start/end instants and the location's IANA time zone. Validate that the time zone agrees with the selected location in the application service.
+- Shift demand is tenant-scoped and composite foreign keys ensure the employer and location belong to that same tenant.
+- This migration defines storage only. API services, availability expansion, exception precedence, publication workflows, audit writes and integration tests remain to be implemented.
+- Healthcare roles will require a separate credential model, expiration/revocation checks and privacy controls before healthcare matching is enabled.
 
 ## Relationship sketch
 
 ```mermaid
 erDiagram
-  PLATFORM_USERS ||--o{ TENANT_MEMBERSHIPS : belongs_to
-  TENANTS ||--o{ TENANT_MEMBERSHIPS : has
+  PLATFORM_USERS ||--o| WORKER_PROFILES : has
+  WORKER_PROFILES ||--o{ WORKER_SKILLS : declares
+  SKILLS ||--o{ WORKER_SKILLS : classifies
+  WORKER_PROFILES ||--o{ WORKER_AVAILABILITY_RULES : sets
+  WORKER_PROFILES ||--o{ WORKER_AVAILABILITY_EXCEPTIONS : overrides
   TENANTS ||--o{ EMPLOYER_ACCOUNTS : owns
   EMPLOYER_ACCOUNTS ||--o{ EMPLOYER_LOCATIONS : operates
-  PLATFORM_USERS ||--o| WORKER_PROFILES : has
-  TENANTS ||--o{ AUDIT_EVENTS : scopes
-  PLATFORM_USERS ||--o{ AUDIT_EVENTS : acts
+  TENANTS ||--o{ SHIFT_DEMANDS : scopes
+  SHIFT_DEMANDS ||--o{ SHIFT_DEMAND_REQUIRED_SKILLS : requires
+  SKILLS ||--o{ SHIFT_DEMAND_REQUIRED_SKILLS : qualifies
 ```
-
-## Modeling notes
-
-- OIDC issuer + subject is the stable external identity key; email is mutable profile data.
-- Tenant ownership is explicit through membership rows. Client-supplied tenant IDs are never trusted without membership verification.
-- Worker profiles are platform-wide so a worker can discover opportunities across participating employers. Tenant-specific employment relationships should be modeled separately when internal workforce support is introduced.
-- Location time zones use IANA identifiers, not fixed UTC offsets, so daylight-saving transitions can be handled correctly.
-- Audit event storage is present, but automatic event writes and retention controls are still pending.
-- The schema is an MVP baseline. Add worker skills, qualifications, availability, demand, shift, offer, assignment and attendance tables in subsequent migrations.
