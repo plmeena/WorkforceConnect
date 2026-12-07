@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: WorkforceConnect API
-  version: 0.2.0
-  description: Initial identity, tenant, employer and worker profile APIs.
+  version: 0.3.0
+  description: Identity, tenant, employer, worker skills, availability and shift demand APIs.
 servers:
   - url: http://localhost:8080
     description: Local backend
@@ -27,9 +27,7 @@ components:
       properties:
         legalName: { type: string, maxLength: 250 }
         displayName: { type: string, maxLength: 200 }
-        businessType:
-          type: string
-          enum: [COMPANY, FRANCHISE, SOLE_PROPRIETOR, NONPROFIT, OTHER]
+        businessType: { type: string, enum: [COMPANY, FRANCHISE, SOLE_PROPRIETOR, NONPROFIT, OTHER] }
     CreateLocationRequest:
       type: object
       required: [name, countryCode, timezone]
@@ -40,52 +38,65 @@ components:
         city: { type: string, maxLength: 120 }
         region: { type: string, maxLength: 120 }
         postalCode: { type: string, maxLength: 30 }
-    WorkerSkillRequest:
-    type: object
-    required: [skillCode, proficiency]
-    properties:
-      skillCode: { type: string, maxLength: 100 }
-      proficiency: { type: string, enum: [BEGINNER, INTERMEDIATE, ADVANCED, EXPERT, UNSPECIFIED] }
-  AvailabilityRuleRequest:
-    type: object
-    required: [isoWeekday, startTime, endTime, timezone, effectiveFrom]
-    properties:
-      isoWeekday: { type: integer, minimum: 1, maximum: 7, description: ISO weekday; Monday=1 }
-      startTime: { type: string, format: time }
-      endTime: { type: string, format: time, description: Earlier than startTime means overnight }
-      timezone: { type: string, description: IANA time-zone identifier }
-      effectiveFrom: { type: string, format: date }
-      effectiveUntil: { type: string, format: date }
-  AvailabilityExceptionRequest:
-    type: object
-    required: [localDate, startTime, endTime, timezone, exceptionType]
-    properties:
-      localDate: { type: string, format: date }
-      startTime: { type: string, format: time }
-      endTime: { type: string, format: time }
-      timezone: { type: string }
-      exceptionType: { type: string, enum: [UNAVAILABLE, AVAILABLE] }
-      note: { type: string, maxLength: 300 }
-  ShiftDemandRequest:
-    type: object
-    required: [employerId, locationId, roleTitle, startsAt, endsAt, timezone, headcount]
-    properties:
-      employerId: { type: string, format: uuid }
-      locationId: { type: string, format: uuid }
-      roleTitle: { type: string, maxLength: 160 }
-      description: { type: string, maxLength: 1000 }
-      startsAt: { type: string, format: date-time }
-      endsAt: { type: string, format: date-time }
-      timezone: { type: string, description: IANA time-zone identifier matching the location }
-      headcount: { type: integer, minimum: 1, maximum: 500 }
-      hourlyPayAmount: { type: number, minimum: 0 }
-      currencyCode: { type: string, pattern: '^[A-Z]{3}      type: object
+    WorkerProfileRequest:
+      type: object
       properties:
         givenName: { type: string, maxLength: 100 }
         familyName: { type: string, maxLength: 100 }
-        phoneE164: { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }
+        phoneE164: { type: string, pattern: '^\\+[1-9][0-9]{7,14}$' }
         homePostalCode: { type: string, maxLength: 30 }
         preferredTravelDistanceKm: { type: integer, minimum: 0, maximum: 500 }
+    WorkerSkillRequest:
+      type: object
+      required: [skillCode, proficiency]
+      properties:
+        skillCode: { type: string, maxLength: 100 }
+        proficiency: { type: string, enum: [BEGINNER, INTERMEDIATE, ADVANCED, EXPERT, UNSPECIFIED] }
+    AvailabilityRuleRequest:
+      type: object
+      required: [isoWeekday, startTime, endTime, timezone, effectiveFrom]
+      properties:
+        isoWeekday: { type: integer, minimum: 1, maximum: 7, description: ISO weekday where Monday is 1 }
+        startTime: { type: string, format: time }
+        endTime: { type: string, format: time, description: Earlier than startTime represents an overnight interval }
+        timezone: { type: string, description: IANA time-zone identifier }
+        effectiveFrom: { type: string, format: date }
+        effectiveUntil: { type: string, format: date }
+    AvailabilityExceptionRequest:
+      type: object
+      required: [localDate, startTime, endTime, timezone, exceptionType]
+      properties:
+        localDate: { type: string, format: date }
+        startTime: { type: string, format: time }
+        endTime: { type: string, format: time }
+        timezone: { type: string }
+        exceptionType: { type: string, enum: [UNAVAILABLE, AVAILABLE] }
+        note: { type: string, maxLength: 300 }
+    RequiredSkillRequest:
+      type: object
+      required: [skillCode, minimumProficiency]
+      properties:
+        skillCode: { type: string, maxLength: 100 }
+        minimumProficiency: { type: string, enum: [BEGINNER, INTERMEDIATE, ADVANCED, EXPERT, UNSPECIFIED] }
+        required: { type: boolean, default: true }
+    CreateShiftDemandRequest:
+      type: object
+      required: [employerId, locationId, roleTitle, startsAt, endsAt, timezone, headcount]
+      properties:
+        employerId: { type: string, format: uuid }
+        locationId: { type: string, format: uuid }
+        roleTitle: { type: string, maxLength: 160 }
+        description: { type: string, maxLength: 1000 }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        timezone: { type: string, description: Must match employer location IANA time zone }
+        headcount: { type: integer, minimum: 1, maximum: 500 }
+        hourlyPayAmount: { type: number, minimum: 0 }
+        currencyCode: { type: string, pattern: '^[A-Z]{3}$' }
+        requiredSkills:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/RequiredSkillRequest' }
 paths:
   /actuator/health:
     get:
@@ -101,7 +112,7 @@ paths:
         '401': { description: Missing or invalid bearer token }
   /api/v1/tenants:
     post:
-      summary: Create a tenant and assign the caller as owner
+      summary: Create tenant and assign caller as owner
       requestBody:
         required: true
         content:
@@ -113,7 +124,7 @@ paths:
         '409': { description: Tenant slug already exists }
   /api/v1/tenants/{tenantId}/employers:
     post:
-      summary: Create an employer account within a tenant
+      summary: Create employer account within tenant
       parameters:
         - in: path
           name: tenantId
@@ -126,10 +137,10 @@ paths:
             schema: { $ref: '#/components/schemas/CreateEmployerRequest' }
       responses:
         '201': { description: Employer created }
-        '403': { description: Active tenant membership required }
+        '403': { description: Active tenant membership and permitted role required }
   /api/v1/tenants/{tenantId}/employers/{employerId}/locations:
     post:
-      summary: Create an employer location
+      summary: Create employer location
       parameters:
         - in: path
           name: tenantId
@@ -147,9 +158,24 @@ paths:
       responses:
         '201': { description: Location created }
         '403': { description: Active tenant membership required }
+  /api/v1/workers/me:
+    put:
+      summary: Create or update authenticated worker profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkerProfileRequest' }
+      responses:
+        '200': { description: Worker profile saved }
+  /api/v1/skills:
+    get:
+      summary: List active skill taxonomy
+      responses:
+        '200': { description: Active skills ordered by category and name }
   /api/v1/workers/me/skills:
     put:
-      summary: Replace the authenticated worker's declared skills
+      summary: Replace authenticated worker's declared skills
       requestBody:
         required: true
         content:
@@ -158,10 +184,12 @@ paths:
               type: array
               items: { $ref: '#/components/schemas/WorkerSkillRequest' }
       responses:
-        '200': { description: Skills saved }
+        '200': { description: Skills saved; verification remains SELF_DECLARED }
+        '400': { description: Unknown skill code or invalid request }
+        '409': { description: Worker profile must exist first }
   /api/v1/workers/me/availability/rules:
     post:
-      summary: Add a recurring weekly availability rule
+      summary: Add recurring weekly availability rule
       requestBody:
         required: true
         content:
@@ -169,9 +197,11 @@ paths:
             schema: { $ref: '#/components/schemas/AvailabilityRuleRequest' }
       responses:
         '201': { description: Availability rule created }
+        '400': { description: Invalid time zone or interval }
+        '409': { description: Worker profile must exist first }
   /api/v1/workers/me/availability/exceptions:
     post:
-      summary: Add a date-specific availability exception
+      summary: Add date-specific availability exception
       requestBody:
         required: true
         content:
@@ -179,9 +209,11 @@ paths:
             schema: { $ref: '#/components/schemas/AvailabilityExceptionRequest' }
       responses:
         '201': { description: Availability exception created }
+        '400': { description: Invalid time zone or interval }
+        '409': { description: Worker profile must exist first }
   /api/v1/tenants/{tenantId}/shift-demands:
     post:
-      summary: Create staffing demand for an employer location
+      summary: Create draft staffing demand
       parameters:
         - in: path
           name: tenantId
@@ -191,101 +223,24 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ShiftDemandRequest' }
+            schema: { $ref: '#/components/schemas/CreateShiftDemandRequest' }
       responses:
-        '201': { description: Shift demand created }
-        '403': { description: Active tenant membership and permitted role required }
-        '409': { description: Employer or location does not belong to tenant }
-  /api/v1/workers/me:
-    put:
-      summary: Create or update the authenticated worker's profile
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/WorkerProfileRequest' }
-      responses:
-        '200': { description: Worker profile saved }
- }
-      requiredSkillCodes:
-        type: array
-        items: { type: string, maxLength: 100 }
-  WorkerProfileRequest:
-      type: object
-      properties:
-        givenName: { type: string, maxLength: 100 }
-        familyName: { type: string, maxLength: 100 }
-        phoneE164: { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }
-        homePostalCode: { type: string, maxLength: 30 }
-        preferredTravelDistanceKm: { type: integer, minimum: 0, maximum: 500 }
-paths:
-  /actuator/health:
-    get:
-      security: []
-      summary: Health check
-      responses:
-        '200': { description: Service health }
-  /api/v1/identity/me:
-    get:
-      summary: Resolve current authenticated identity
-      responses:
-        '200': { description: Authenticated platform user }
-        '401': { description: Missing or invalid bearer token }
-  /api/v1/tenants:
+        '201': { description: Draft demand created }
+        '400': { description: Invalid demand, location, time zone or skill }
+        '403': { description: Tenant role required }
+  /api/v1/tenants/{tenantId}/shift-demands/{demandId}/publish:
     post:
-      summary: Create a tenant and assign the caller as owner
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/CreateTenantRequest' }
-      responses:
-        '201': { description: Tenant created }
-        '400': { description: Invalid request }
-        '409': { description: Tenant slug already exists }
-  /api/v1/tenants/{tenantId}/employers:
-    post:
-      summary: Create an employer account within a tenant
-      parameters:
-        - in: path
-          name: tenantId
-          required: true
-          schema: { type: string, format: uuid }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/CreateEmployerRequest' }
-      responses:
-        '201': { description: Employer created }
-        '403': { description: Active tenant membership required }
-  /api/v1/tenants/{tenantId}/employers/{employerId}/locations:
-    post:
-      summary: Create an employer location
+      summary: Publish a future draft demand
       parameters:
         - in: path
           name: tenantId
           required: true
           schema: { type: string, format: uuid }
         - in: path
-          name: employerId
+          name: demandId
           required: true
           schema: { type: string, format: uuid }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/CreateLocationRequest' }
       responses:
-        '201': { description: Location created }
-        '403': { description: Active tenant membership required }
-  /api/v1/workers/me:
-    put:
-      summary: Create or update the authenticated worker's profile
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/WorkerProfileRequest' }
-      responses:
-        '200': { description: Worker profile saved }
+        '200': { description: Demand published as OPEN }
+        '400': { description: Demand is not a future draft }
+        '403': { description: Tenant role required }
