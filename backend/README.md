@@ -2,7 +2,7 @@
 
 ## Current implementation
 
-Java 25 / Spring Boot modular monolith. All application endpoints require an OIDC JWT; set `OIDC_ISSUER_URI` to the issuer URL for your identity provider.
+Java 25 / Spring Boot modular monolith. API endpoints require an OIDC JWT, except the private token-authenticated ICS feed; set `OIDC_ISSUER_URI` to the issuer URL for your identity provider.
 
 ### Implemented endpoints
 
@@ -11,7 +11,10 @@ Java 25 / Spring Boot modular monolith. All application endpoints require an OID
 | GET | `/actuator/health` | Health probe |
 | GET | `/api/v1/identity/me` | Resolve authenticated platform identity |
 | GET/PUT | `/api/v1/users/me/notification-preferences` | Configure primary notification channel preferences |
-| POST/DELETE | `/api/v1/users/me/push-devices/{deviceId}` | Register/revoke SNS push endpoints |
+| POST | `/api/v1/users/me/push-devices` | Register an SNS push endpoint |
+| DELETE | `/api/v1/users/me/push-devices/{deviceId}` | Revoke an SNS push endpoint |
+| POST | `/api/v1/workers/me/phone-verification` | Send an SMS phone verification code |
+| POST | `/api/v1/workers/me/phone-verification/confirm` | Verify worker phone number |
 | POST/DELETE | `/api/v1/workers/me/calendar-feed` | Issue/rotate or revoke private ICS feed token |
 | GET | `/api/v1/calendar/{token}` | Read token-protected ICS calendar feed |
 | GET/POST | `/api/v1/tenants/{tenantId}/webhooks` | Manage signed webhook subscriptions |
@@ -61,6 +64,7 @@ Worker endpoints operate only on the authenticated user's worker profile. Tenant
 - V6: attendance records, break intervals, timesheet review/pay calculations and tenant weekly-overtime policy.
 - V7: notification preferences, delivery attempts, outbox leasing/retry metadata, webhook subscriptions, external integration registry and calendar-feed token storage.
 - V8: verified worker phone state, SNS push-device endpoints, webhook delivery retry ledger and idempotent external integration job ledger.
+- V9: rate-limited worker phone verification challenges with expiration and attempt limits.
 
 Worker skill updates are self-declared; no verification process is implemented. The matching API treats these skills as worker-declared evidence and labels candidates when skills are not verified. Availability is expanded from local wall-clock rules using each rule's IANA time zone. Overnight rules are supported; date-specific UNAVAILABLE exceptions subtract time and AVAILABLE exceptions add time. For daylight-saving transitions, nonexistent local times move forward to the first valid local time and ambiguous times use the earlier offset.
 
