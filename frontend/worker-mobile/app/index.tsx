@@ -11,7 +11,9 @@ type Offer = {
   offerId:string; roleTitle:string; startsAt:string; endsAt:string; timezone:string;
   hourlyPayAmount:number; currencyCode:string; locationName:string; employerName:string; status:string
 };
-type Skill = { code:string; name:string; category:string; description?:string };
+type Skill = { code:string; name:string; category:string; description?:string; proficiency?:Proficiency };
+type WorkerProfile = { profileExists:boolean; givenName?:string; familyName?:string; phoneE164?:string; homePostalCode?:string; preferredTravelDistanceKm?:number; marketplaceVisible?:boolean };
+type AvailabilityRule = { id:string; isoWeekday:number; startTime:string; endTime:string; timezone:string; effectiveFrom:string; effectiveUntil?:string|null; status:string };
 type Proficiency = "BEGINNER"|"INTERMEDIATE"|"ADVANCED"|"EXPERT"|"UNSPECIFIED";
 const PROFICIENCIES:Proficiency[]=["BEGINNER","INTERMEDIATE","ADVANCED","EXPERT","UNSPECIFIED"];
 const WEEKDAYS=[{label:"Mon",value:1},{label:"Tue",value:2},{label:"Wed",value:3},{label:"Thu",value:4},{label:"Fri",value:5},{label:"Sat",value:6},{label:"Sun",value:7}];
@@ -29,6 +31,7 @@ export default function WorkerHome(){
   const [signedIn,setSignedIn]=useState(false);
   const [offers,setOffers]=useState<Offer[]>([]);
   const [skills,setSkills]=useState<Skill[]>([]);
+  const [availabilityRules,setAvailabilityRules]=useState<AvailabilityRule[]>([]);
   const [selectedSkills,setSelectedSkills]=useState<Record<string,Proficiency>>({});
   const [givenName,setGivenName]=useState("");
   const [familyName,setFamilyName]=useState("");
@@ -51,11 +54,29 @@ export default function WorkerHome(){
     const data=await api<Offer[]>("/api/v1/workers/me/offers");setOffers(data);
   }
   async function loadSkills(){
-    const data=await api<Skill[]>("/api/v1/skills");setSkills(data);
+    const [catalog,saved]=await Promise.all([
+      api<Skill[]>("/api/v1/skills"),
+      api<Array<{code:string;proficiency:Proficiency}>>("/api/v1/workers/me/skills")
+    ]);
+    setSkills(catalog);
+    setSelectedSkills(Object.fromEntries(saved.map(skill=>[skill.code,skill.proficiency])));
+  }
+  async function loadProfile(){
+    const profile=await api<WorkerProfile>("/api/v1/workers/me");
+    if(profile.profileExists){
+      setGivenName(profile.givenName??"");setFamilyName(profile.familyName??"");
+      setPhone(profile.phoneE164??"");setPostalCode(profile.homePostalCode??"");
+      setTravelDistance(profile.preferredTravelDistanceKm===undefined?"":String(profile.preferredTravelDistanceKm));
+      setMarketplaceVisible(Boolean(profile.marketplaceVisible));
+    }
+  }
+  async function loadAvailability(){
+    const rules=await api<AvailabilityRule[]>("/api/v1/workers/me/availability/rules");
+    setAvailabilityRules(rules);
   }
   async function loadWorkspace(){
     setBusy(true);
-    try{await Promise.all([loadOffers(),loadSkills()]);setMessage("Your worker workspace is ready.");}
+    try{await Promise.all([loadOffers(),loadSkills(),loadProfile(),loadAvailability()]);setMessage("Your worker workspace is ready.");}
     catch(error){setMessage(error instanceof Error?error.message:"Unable to load your workspace.");}
     finally{setBusy(false);}
   }
@@ -178,7 +199,7 @@ export default function WorkerHome(){
         <Text style={styles.fieldLabel}>End time (24-hour)</Text><TextInput style={styles.input} value={endTime} onChangeText={setEndTime} placeholder="17:00"/>
         <Text style={styles.fieldLabel}>Effective from (YYYY-MM-DD)</Text><TextInput style={styles.input} value={effectiveFrom} onChangeText={setEffectiveFrom} placeholder="2026-12-07"/>
         <Pressable style={styles.primary} disabled={busy} onPress={()=>void run(saveAvailability,"Weekly availability rule added.")}><Text style={styles.primaryText}>Add availability</Text></Pressable>
-        <Text style={styles.helper}>Availability rules are additive in this initial mobile release. Existing rules cannot yet be edited or deleted in the app.</Text>
+        <Text style={styles.sectionTitle}>Saved availability rules</Text>\n        {availabilityRules.length===0?<Text style={styles.empty}>No recurring availability has been added yet.</Text>:availabilityRules.map(rule=><View key={rule.id} style={styles.offer}><Text style={styles.offerTitle}>{WEEKDAYS.find(day=>day.value===rule.isoWeekday)?.label??"Day"} · {rule.startTime.slice(0,5)}–{rule.endTime.slice(0,5)}</Text><Text style={styles.meta}>{rule.timezone} · From {rule.effectiveFrom}</Text><Text style={styles.meta}>{rule.status}</Text></View>)}\n        <Text style={styles.helper}>Availability rules are additive in this initial mobile release. Existing rules cannot yet be edited or deleted in the app.</Text>
       </>}
       <Pressable style={styles.secondaryWide} onPress={signOut}><Text style={styles.secondaryText}>Sign out</Text></Pressable>
     </>}
