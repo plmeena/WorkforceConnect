@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.javamail.JavaMailSender;
+import software.amazon.awssdk.services.sns.SnsClient;
 
 class NotificationOutboxDispatcherTest {
     @Test
@@ -13,8 +14,11 @@ class NotificationOutboxDispatcherTest {
         JdbcTemplate jdbc=mock(JdbcTemplate.class);
         @SuppressWarnings("unchecked")
         ObjectProvider<JavaMailSender> provider=mock(ObjectProvider.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<SnsClient> sns=mock(ObjectProvider.class);
+        AwsNotificationChannelService channels=new AwsNotificationChannelService(jdbc,sns,false);
         NotificationOutboxDispatcher dispatcher=
-            new NotificationOutboxDispatcher(jdbc,provider,"noreply@example.test",false,25,8);
+            new NotificationOutboxDispatcher(jdbc,channels,provider,"noreply@example.test",false,25,8);
 
         dispatcher.dispatch();
 
