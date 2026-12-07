@@ -4,11 +4,11 @@ on:
   push:
     branches: [main]
     paths:
-      - "frontend/**"
+      - "frontend/employer-portal/**"
       - ".github/workflows/frontend-ci.yml"
   pull_request:
     paths:
-      - "frontend/**"
+      - "frontend/employer-portal/**"
       - ".github/workflows/frontend-ci.yml"
   workflow_dispatch:
 
@@ -21,6 +21,14 @@ jobs:
     defaults:
       run:
         working-directory: frontend/employer-portal
+    env:
+      NEXTAUTH_URL: http://127.0.0.1:3000
+      NEXTAUTH_SECRET: ci-only-random-secret-change-before-deployment
+      OIDC_ISSUER_URL: https://identity.example.test/realms/workforceconnect
+      OIDC_CLIENT_ID: workforceconnect-web
+      OIDC_CLIENT_SECRET: ci-placeholder-not-a-real-secret
+      WORKFORCECONNECT_API_BASE_URL: http://127.0.0.1:8080
+      CI: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,6 +39,8 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Build employer portal
-        env:
-          NEXT_PUBLIC_API_BASE_URL: http://localhost:8080
         run: npm run build
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+      - name: Run browser tests
+        run: npm run test:e2e
