@@ -1,14 +1,12 @@
 package com.workforceconnect.platform.notification;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.services.sns.SnsClient;
-import software.amazon.awssdk.services.sns.model.MessageAttributeValue;
 import software.amazon.awssdk.services.sns.model.PublishRequest;
 
 @Service
@@ -53,9 +51,11 @@ public class AwsNotificationChannelService {
                 return;
             }
             for(String endpoint:endpoints) {
+                String escapedEvent=event.replace("\\\\","\\\\\\\\").replace("\\\"","\\\\\\\"");
+                String platformPayload="{\\"default\\":\\"WorkforceConnect update: "+escapedEvent+
+                    "\",\\"GCM\\":\\"{\\\\\\"notification\\\\\\":{\\\\\\"title\\\\\\":{0},\\\\\\"body\\\\\\":{1}}}\\"}";
                 var response=sns.publish(PublishRequest.builder().targetArn(endpoint)
-                    .message("{"default":"WorkforceConnect update: "+event+"","GCM":"{\"notification\":{\"title\":\"WorkforceConnect\",\"body\":\"You have a new update\"}}"}")
-                    .messageStructure("json").build());
+                    .message(platformPayload).messageStructure("json").build());
                 record(outboxId,channel,"aws-sns","SUCCEEDED",response.messageId(),null);
             }
             return;
