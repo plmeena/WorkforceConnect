@@ -52,3 +52,4 @@ workforceconnect:
     enabled: ${WEBHOOKS_ENABLED:false}
     batch-size: ${WEBHOOK_BATCH_SIZE:20}
     poll-interval-ms: ${WEBHOOK_POLL_INTERVAL_MS:10000}
+    allowed-hosts: ${WEBHOOK_ALLOWED_HOSTS:}
