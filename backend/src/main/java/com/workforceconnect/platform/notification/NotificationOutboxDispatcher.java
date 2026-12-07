@@ -50,7 +50,7 @@ public class NotificationOutboxDispatcher {
                   OR (status='PROCESSING' AND locked_at < now()-interval '5 minutes'))
                 AND attempts < ?
               ORDER BY available_at, created_at
-              FOR UPDATE SKIP LOCKED LIMIT ?
+              LIMIT ? FOR UPDATE SKIP LOCKED
             ), claimed AS (
               UPDATE notification_outbox o
               SET status='PROCESSING', locked_at=now(), attempts=o.attempts+1, updated_at=now()
