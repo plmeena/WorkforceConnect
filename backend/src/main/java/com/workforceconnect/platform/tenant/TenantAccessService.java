@@ -1,5 +1,6 @@
 package com.workforceconnect.platform.tenant;
 
+import java.util.Arrays;
 import java.util.UUID;
 
 import com.workforceconnect.platform.identity.IdentityService;
@@ -18,14 +19,14 @@ public class TenantAccessService {
         this.identity = identity;
     }
 
-    public UUID requireActiveMember(Authentication authentication, UUID tenantId) {
+    public UUID requireRole(Authentication authentication, UUID tenantId, String... allowedRoles) {
         UUID userId = identity.resolveOrCreate(authentication);
-        Integer count = jdbc.queryForObject("""
-            SELECT count(*) FROM tenant_memberships
+        String role = jdbc.query("""
+            SELECT role FROM tenant_memberships
             WHERE tenant_id = ? AND user_id = ? AND status = 'ACTIVE'
-            """, Integer.class, tenantId, userId);
-        if (count == null || count == 0) {
-            throw new AccessDeniedException("Active tenant membership required");
+            """, rs -> rs.next() ? rs.getString("role") : null, tenantId, userId);
+        if (role == null || Arrays.stream(allowedRoles).noneMatch(role::equals)) {
+            throw new AccessDeniedException("Insufficient active tenant role");
         }
         return userId;
     }
