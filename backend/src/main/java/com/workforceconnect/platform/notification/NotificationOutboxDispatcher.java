@@ -1,6 +1,5 @@
 package com.workforceconnect.platform.notification;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
