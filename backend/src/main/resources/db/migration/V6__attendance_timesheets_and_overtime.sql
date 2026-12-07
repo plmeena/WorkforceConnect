@@ -1,3 +1,5 @@
+ALTER TABLE shift_assignments ADD CONSTRAINT uq_shift_assignment_tenant_id UNIQUE (tenant_id, id);
+
 CREATE TABLE tenant_timekeeping_policies (
     tenant_id UUID PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
     weekly_overtime_threshold_minutes INTEGER NOT NULL DEFAULT 2400
