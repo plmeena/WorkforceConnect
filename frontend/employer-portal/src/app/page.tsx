@@ -8,6 +8,7 @@ import { api, recordId } from "../lib/api";
 type Skill = { code?: string; skillCode?: string; name?: string; category?: string };
 type MatchResult = { candidates?: Array<Record<string, unknown>>; eligibleWorkerCount?: number; evaluatedWorkerCount?: number };
 type Notice = { kind: "success" | "error" | "info"; text: string };
+type CalendarShift = { id: string; roleTitle: string; startsAt: string; endsAt: string; timezone: string; location: string };
 
 const initialNotice: Notice = { kind: "info", text: "Connect to your WorkforceConnect API to get started." };
 
@@ -22,6 +23,8 @@ export default function Home() {
   const [locationId, setLocationId] = useState("");
   const [demandId, setDemandId] = useState("");
   const [matches, setMatches] = useState<MatchResult | null>(null);
+  const [staffing, setStaffing] = useState<Record<string, unknown> | null>(null);
+  const [calendarShifts, setCalendarShifts] = useState<CalendarShift[]>([]);
   const [offers, setOffers] = useState<Array<Record<string, unknown>>>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [requiredSkills, setRequiredSkills] = useState<string[]>([]);
@@ -91,7 +94,7 @@ export default function Home() {
         timezone, headcount: Number(data.get("headcount")), hourlyPayAmount: Number(data.get("hourlyPayAmount")),
         currencyCode: data.get("currencyCode"), requiredSkills: requiredSkills.map(skillCode => ({ skillCode, minimumProficiency: "BEGINNER", required: true }))
       }) });
-    }, "Draft shift demand created.", value => { const id = recordId(value); if (id) setDemandId(id); });
+    }, "Draft shift demand created.", value => { const id = recordId(value); if (id) { setDemandId(id); setCalendarShifts(old => [...old, { id, roleTitle: String(data.get("roleTitle")), startsAt: localDateTimeToIso(String(data.get("startsAt")), String(data.get("timezone"))), endsAt: localDateTimeToIso(String(data.get("endsAt")), String(data.get("timezone"))), timezone: String(data.get("timezone")), location: locationId }]); } });
   }
 
   async function publishDemand() {
@@ -211,6 +214,19 @@ export default function Home() {
               <div className="button-row"><button className="button button-secondary" disabled={!configured || !demandId || busy} onClick={publishDemand}>Publish demand</button><button className="button button-secondary" disabled={!configured || !demandId || busy} onClick={loadMatches}>Find eligible workers</button></div>
             </article>
           </div>
+          <section className="operations-dashboard">
+            <article className="panel dashboard-card">
+              <div className="section-heading"><div><p className="eyebrow">LIVE STAFFING SNAPSHOT</p><h3>Selected shift coverage</h3></div><button className="button button-secondary button-small" disabled={!configured || !tenantId || !demandId || busy} onClick={loadStaffing}>Refresh</button></div>
+              {staffing ? <div className="metric-grid">
+                <Metric label="Required" value={staffing.headcount} />
+                <Metric label="Confirmed" value={staffing.confirmedCount} />
+                <Metric label="Open slots" value={staffing.openSlots} />
+                <Metric label="Pending offers" value={staffing.pendingOfferCount} />
+              </div> : <p className="hint">Create a shift demand, then refresh to load its confirmed coverage and outstanding offers.</p>}
+              {staffing && <p className="subtle">Demand status: {String(staffing.status ?? "—")}</p>}
+            </article>
+            <ShiftCalendar shifts={calendarShifts} />
+          </section>
           {matches && <article className="panel results"><div className="section-heading"><div><p className="eyebrow">DETERMINISTIC MATCHING</p><h3>{matches.eligibleWorkerCount ?? matches.candidates?.length ?? 0} eligible workers</h3></div><span className="pill">Employer controlled</span></div><p className="subtle">Candidates are filtered by required skills, availability and active assignment conflicts. Offers are sent only after an employer action.</p>
             {(matches.candidates ?? []).map((candidate, index) => <div className="candidate" key={String(candidate.workerId ?? index)}><div><strong>{String(candidate.displayName ?? "Eligible worker")}</strong><p>{Array.isArray(candidate.reasons) ? candidate.reasons.join(" · ") : "Eligibility checks passed"}</p></div><div className="candidate-action"><b>{String(candidate.matchScore ?? "—")}/100</b><button className="button button-small" onClick={() => sendOffer(String(candidate.workerId))} disabled={busy}>Send offer</button></div></div>)}
           </article>}
@@ -303,4 +319,44 @@ function SkillPicker({ skills, selected, onToggle, onLoad, busy }: { skills: Ski
   return <div className="skill-picker"><div className="skill-heading"><span>Skill requirements / skills</span><button type="button" className="text-button" onClick={onLoad} disabled={busy}>Load catalogue</button></div>
     {skills.length === 0 ? <p className="hint">Load the catalogue to select supported skills.</p> : <div className="skill-list">{skills.map((skill, index) => { const code = skill.code ?? skill.skillCode ?? ""; return <label className="skill-option" key={code || index}><input type="checkbox" checked={selected.includes(code)} onChange={() => onToggle(code)} /><span>{skill.name ?? code}<small>{skill.category ?? code}</small></span></label>; })}</div>}
   </div>;
+}
+
+function Metric({ label, value }: { label: string; value: unknown }) {
+  return <div className="metric"><span>{label}</span><strong>{value === undefined || value === null ? "—" : String(value)}</strong></div>;
+}
+
+function ShiftCalendar({ shifts }: { shifts: CalendarShift[] }) {
+  const [month, setMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+  const year = month.getFullYear();
+  const monthIndex = month.getMonth();
+  const firstWeekday = new Date(year, monthIndex, 1).getDay();
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+  const cells = Array.from({ length: Math.ceil((firstWeekday + daysInMonth) / 7) * 7 }, (_, index) => {
+    const day = index - firstWeekday + 1;
+    return day > 0 && day <= daysInMonth ? day : null;
+  });
+  const byDay = new Map<string, CalendarShift[]>();
+  for (const shift of shifts) {
+    const date = new Intl.DateTimeFormat("en-CA", { timeZone: shift.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(shift.startsAt));
+    byDay.set(date, [...(byDay.get(date) ?? []), shift]);
+  }
+  const monthLabel = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  return <article className="panel calendar-card">
+    <div className="section-heading"><div><p className="eyebrow">SHIFT CALENDAR</p><h3>{monthLabel}</h3></div>
+      <div className="calendar-nav"><button aria-label="Previous month" onClick={() => setMonth(new Date(year, monthIndex - 1, 1))}>‹</button><button aria-label="Next month" onClick={() => setMonth(new Date(year, monthIndex + 1, 1))}>›</button></div>
+    </div>
+    <div className="calendar-grid">{["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(day => <span className="calendar-weekday" key={day}>{day}</span>)}
+      {cells.map((day, index) => {
+        const key = day ? `${year}-${String(monthIndex + 1).padStart(2,"0")}-${String(day).padStart(2,"0")}` : "";
+        const events = byDay.get(key) ?? [];
+        return <div className={day ? "calendar-day" : "calendar-day calendar-empty"} key={index}>
+          {day && <><span>{day}</span>{events.map(event => <small key={event.id} title={event.roleTitle}>{event.roleTitle}</small>)}</>}
+        </div>;
+      })}
+    </div>
+    <p className="hint">Calendar currently shows shifts created in this browser session. A persisted, tenant-scoped demand listing API is a follow-up backend capability.</p>
+  </article>;
 }
