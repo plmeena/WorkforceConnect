@@ -1,6 +1,6 @@
 # WorkforceConnect relational data model
 
-Migrations: `V1__identity_tenant_employer_worker.sql`, `V2__skills_availability_and_shift_demand.sql`, `V3__seed_initial_retail_and_restaurant_skills.sql`, and `V4__shift_assignments_for_matching.sql`.
+Migrations: `V1__identity_tenant_employer_worker.sql`, `V2__skills_availability_and_shift_demand.sql`, `V3__seed_initial_retail_and_restaurant_skills.sql`, `V4__shift_assignments_for_matching.sql`, and `V5__shift_offer_lifecycle_and_notification_outbox.sql`.
 
 ## Core entities
 
@@ -13,7 +13,8 @@ Migrations: `V1__identity_tenant_employer_worker.sql`, `V2__skills_availability_
 - `worker_availability_exceptions`: date-specific availability overrides.
 - `shift_demands`: employer staffing demand with location, time window, headcount, pay and lifecycle status.
 - `shift_demand_required_skills`: skills and minimum proficiency required by a demand.
-- `shift_assignments`: worker reservations/assignments with a database exclusion constraint against overlapping OFFERED, RESERVED or CONFIRMED time ranges.
+- `shift_assignments`: shift offers and worker assignments, including offer expiry/response metadata; a database exclusion constraint prevents overlapping OFFERED, RESERVED or CONFIRMED time ranges.
+- `notification_outbox`: transactional durable events awaiting downstream notification delivery.
 - `audit_events`: append-oriented audit event storage foundation.
 
 ## Modeling decisions
@@ -29,7 +30,9 @@ Migrations: `V1__identity_tenant_employer_worker.sql`, `V2__skills_availability_
 - Shift demand is tenant-scoped and composite foreign keys ensure the employer and location belong to that same tenant.
 - Workers are not discoverable by employers until they explicitly opt in; marketplace visibility defaults to false.
 - Matching is deterministic and employer-controlled: hard skill, full-shift availability and active-assignment overlap checks precede ranking. It does not create offers or assignments.
-- `shift_assignments` uses a PostgreSQL GiST exclusion constraint to prevent concurrent active time overlaps per worker; assignment lifecycle APIs and headcount enforcement remain future work.
+- `shift_assignments` uses a PostgreSQL GiST exclusion constraint to prevent concurrent active time overlaps per worker. V5 offer acceptance locks the demand row and checks confirmed headcount before confirming; the exclusion constraint remains the final double-booking guard.
+- Offers expire after 24 hours. Expired offers transition to EXPIRED when the worker lists offers or an employer creates a new offer for that demand; a scheduled expiry worker is not yet implemented.
+- Offer and response events are written to `notification_outbox` in the same transaction as the lifecycle change. A separate delivery worker/provider integration is still required.
 - Healthcare roles will require a separate credential model, expiration/revocation checks and privacy controls before healthcare matching is enabled.
 
 ## Relationship sketch
@@ -46,6 +49,7 @@ erDiagram
   TENANTS ||--o{ SHIFT_DEMANDS : scopes
   SHIFT_DEMANDS ||--o{ SHIFT_DEMAND_REQUIRED_SKILLS : requires
   SHIFT_DEMANDS ||--o{ SHIFT_ASSIGNMENTS : fills
+  PLATFORM_USERS ||--o{ NOTIFICATION_OUTBOX : receives
   WORKER_PROFILES ||--o{ SHIFT_ASSIGNMENTS : accepts
   SKILLS ||--o{ SHIFT_DEMAND_REQUIRED_SKILLS : qualifies
 ```
