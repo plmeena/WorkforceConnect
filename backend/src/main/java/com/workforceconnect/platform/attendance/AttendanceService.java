@@ -295,7 +295,7 @@ public class AttendanceService {
     }
     private String csv(Object value) {
         if (value == null) return "";
-        String escaped = value.toString().replace("\\"", "\\"\\"");
-        return "\\"" + escaped + "\\"";
+        String escaped = value.toString().replace("\"", "\"\"");
+        return "\"" + escaped + "\"";
     }
 }
