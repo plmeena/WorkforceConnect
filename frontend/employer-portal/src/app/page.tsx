@@ -64,21 +64,21 @@ export default function Home() {
   async function createTenant(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    await run(() => api<Record<string, unknown>>("/api/v1/tenants", token, { method: "POST", body: JSON.stringify({ name: data.get("name"), slug: data.get("slug") }) }), "Tenant created.", value => {
+    await run(() => api<Record<string, unknown>>("/api/v1/tenants", { method: "POST", body: JSON.stringify({ name: data.get("name"), slug: data.get("slug") }) }), "Tenant created.", value => {
       const id = recordId(value); if (id) { setTenantId(id); sessionStorage.setItem("wc-tenant-id", id); }
     });
   }
 
   async function createEmployer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const data = new FormData(event.currentTarget);
-    await run(() => api<Record<string, unknown>>(`/api/v1/tenants/${tenantId}/employers`, token, { method: "POST", body: JSON.stringify({ legalName: data.get("legalName"), displayName: data.get("displayName"), businessType: data.get("businessType") }) }), "Employer account created.", value => {
+    await run(() => api<Record<string, unknown>>(`/api/v1/tenants/${tenantId}/employers`, { method: "POST", body: JSON.stringify({ legalName: data.get("legalName"), displayName: data.get("displayName"), businessType: data.get("businessType") }) }), "Employer account created.", value => {
       const id = recordId(value); if (id) { setEmployerId(id); sessionStorage.setItem("wc-employer-id", id); }
     });
   }
 
   async function createLocation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const data = new FormData(event.currentTarget);
-    await run(() => api<Record<string, unknown>>(`/api/v1/tenants/${tenantId}/employers/${employerId}/locations`, token, { method: "POST", body: JSON.stringify({ name: data.get("name"), countryCode: data.get("countryCode"), timezone: data.get("timezone"), city: data.get("city"), region: data.get("region"), postalCode: data.get("postalCode") }) }), "Location created.", value => {
+    await run(() => api<Record<string, unknown>>(`/api/v1/tenants/${tenantId}/employers/${employerId}/locations`, { method: "POST", body: JSON.stringify({ name: data.get("name"), countryCode: data.get("countryCode"), timezone: data.get("timezone"), city: data.get("city"), region: data.get("region"), postalCode: data.get("postalCode") }) }), "Location created.", value => {
       const id = recordId(value); if (id) { setLocationId(id); sessionStorage.setItem("wc-location-id", id); }
     });
   }
@@ -89,7 +89,7 @@ export default function Home() {
       const timezone = String(data.get("timezone"));
       const start = localDateTimeToIso(String(data.get("startsAt")), timezone);
       const end = localDateTimeToIso(String(data.get("endsAt")), timezone);
-      return api<Record<string, unknown>>(`/api/v1/tenants/${tenantId}/shift-demands`, token, { method: "POST", body: JSON.stringify({
+      return api<Record<string, unknown>>(`/api/v1/tenants/${tenantId}/shift-demands`, { method: "POST", body: JSON.stringify({
         employerId, locationId, roleTitle: data.get("roleTitle"), description: data.get("description"), startsAt: start, endsAt: end,
         timezone, headcount: Number(data.get("headcount")), hourlyPayAmount: Number(data.get("hourlyPayAmount")),
         currencyCode: data.get("currencyCode"), requiredSkills: requiredSkills.map(skillCode => ({ skillCode, minimumProficiency: "BEGINNER", required: true }))
