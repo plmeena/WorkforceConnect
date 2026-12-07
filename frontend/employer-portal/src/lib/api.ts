@@ -1,17 +1,11 @@
 export type ApiError = { message: string; status: number };
 
-export async function api<T>(
-  path: string,
-  token: string,
-  init: RequestInit = {}
-): Promise<T> {
-  const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080").replace(/\/$/, "");
-  const response = await fetch(`${baseUrl}${path}`, {
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(`/api/backend${path}`, {
     ...init,
     headers: {
       Accept: "application/json",
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
+      ...(init.body ? { "Content-Type": "application/json" } : {}),
       ...init.headers
     },
     cache: "no-store"
