@@ -3,6 +3,8 @@ package com.workforceconnect.platform.worker;
 import java.util.Map;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
@@ -19,7 +21,7 @@ public class WorkerController {
         @Size(max=100) String familyName,
         @Pattern(regexp="^$|^\\+[1-9][0-9]{7,14}$") String phoneE164,
         @Size(max=30) String homePostalCode,
-        Integer preferredTravelDistanceKm) {}
+        @Min(0) @Max(500) Integer preferredTravelDistanceKm) {}
 
     @PutMapping("/me")
     @ResponseStatus(HttpStatus.OK)
