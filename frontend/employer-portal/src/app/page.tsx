@@ -1,6 +1,8 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
+import AuthControls from "../components/AuthControls";
 import { api, recordId } from "../lib/api";
 
 type Skill = { code?: string; skillCode?: string; name?: string; category?: string };
@@ -11,7 +13,7 @@ const initialNotice: Notice = { kind: "info", text: "Connect to your WorkforceCo
 
 export default function Home() {
   const [mode, setMode] = useState<"employer" | "worker">("employer");
-  const [token, setToken] = useState("");
+  const { status: authStatus } = useSession();
   const [notice, setNotice] = useState<Notice>(initialNotice);
   const [busy, setBusy] = useState(false);
   const [identity, setIdentity] = useState<Record<string, unknown> | null>(null);
@@ -28,8 +30,6 @@ export default function Home() {
   const [profile, setProfile] = useState({ givenName: "", familyName: "", phoneE164: "", homePostalCode: "", preferredTravelDistanceKm: "15" });
 
   useEffect(() => {
-    const saved = sessionStorage.getItem("wc-access-token");
-    if (saved) setToken(saved);
     const savedTenant = sessionStorage.getItem("wc-tenant-id");
     if (savedTenant) setTenantId(savedTenant);
     const savedEmployer = sessionStorage.getItem("wc-employer-id");
@@ -38,7 +38,7 @@ export default function Home() {
     if (savedLocation) setLocationId(savedLocation);
   }, []);
 
-  const configured = useMemo(() => token.trim().length > 0, [token]);
+  const configured = authStatus === "authenticated";
 
   async function run<T>(action: () => Promise<T>, success: string, onSuccess?: (value: T) => void) {
     setBusy(true);
@@ -54,14 +54,8 @@ export default function Home() {
     } finally { setBusy(false); }
   }
 
-  function saveToken(event: FormEvent) {
-    event.preventDefault();
-    sessionStorage.setItem("wc-access-token", token.trim());
-    setNotice({ kind: "success", text: "Access token saved for this browser session." });
-  }
-
   async function connect() {
-    await run(() => api<Record<string, unknown>>("/api/v1/identity/me", token), "Connected to WorkforceConnect.", setIdentity);
+    await run(() => api<Record<string, unknown>>("/api/v1/identity/me"), "Connected to WorkforceConnect.", setIdentity);
   }
 
   async function createTenant(event: FormEvent<HTMLFormElement>) {
@@ -101,7 +95,7 @@ export default function Home() {
   }
 
   async function publishDemand() {
-    await run(() => api(`/api/v1/tenants/${tenantId}/shift-demands/${demandId}/publish`, token, { method: "POST" }), "Shift demand published.");
+    await run(() => api(`/api/v1/tenants/${tenantId}/shift-demands/${demandId}/publish`, { method: "POST" }), "Shift demand published.");
   }
 
   async function loadMatches() {
@@ -109,7 +103,7 @@ export default function Home() {
   }
 
   async function sendOffer(worker: string) {
-    await run(() => api(`/api/v1/tenants/${tenantId}/shift-demands/${demandId}/offers`, token, { method: "POST", body: JSON.stringify({ workerId: worker }) }), "Shift offer sent.");
+    await run(() => api(`/api/v1/tenants/${tenantId}/shift-demands/${demandId}/offers`, { method: "POST", body: JSON.stringify({ workerId: worker }) }), "Shift offer sent.");
   }
 
   async function loadSkills() {
@@ -118,23 +112,23 @@ export default function Home() {
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await run(() => api("/api/v1/workers/me", token, { method: "PUT", body: JSON.stringify({ ...profile, preferredTravelDistanceKm: Number(profile.preferredTravelDistanceKm) }) }), "Worker profile saved.");
+    await run(() => api("/api/v1/workers/me", { method: "PUT", body: JSON.stringify({ ...profile, preferredTravelDistanceKm: Number(profile.preferredTravelDistanceKm) }) }), "Worker profile saved.");
   }
 
   async function saveSkills() {
-    await run(() => api("/api/v1/workers/me/skills", token, { method: "PUT", body: JSON.stringify(workerSkills.map(skillCode => ({ skillCode, proficiency: "INTERMEDIATE" }))) }), "Worker skills saved.");
+    await run(() => api("/api/v1/workers/me/skills", { method: "PUT", body: JSON.stringify(workerSkills.map(skillCode => ({ skillCode, proficiency: "INTERMEDIATE" }))) }), "Worker skills saved.");
   }
 
   async function saveAvailability(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const data = new FormData(event.currentTarget);
-    await run(() => api("/api/v1/workers/me/availability/rules", token, { method: "POST", body: JSON.stringify({
+    await run(() => api("/api/v1/workers/me/availability/rules", { method: "POST", body: JSON.stringify({
       isoWeekday: Number(availabilityDay), startTime: data.get("startTime"), endTime: data.get("endTime"),
       timezone: data.get("timezone"), effectiveFrom: data.get("effectiveFrom")
     }) }), "Availability rule saved.");
   }
 
   async function setVisibility(visible: boolean) {
-    await run(() => api("/api/v1/workers/me/marketplace-visibility", token, { method: "PUT", body: JSON.stringify({ visible }) }), visible ? "Marketplace visibility enabled." : "Marketplace visibility disabled.");
+    await run(() => api("/api/v1/workers/me/marketplace-visibility", { method: "PUT", body: JSON.stringify({ visible }) }), visible ? "Marketplace visibility enabled." : "Marketplace visibility disabled.");
   }
 
   async function loadOffers() {
@@ -142,7 +136,7 @@ export default function Home() {
   }
 
   async function respondOffer(id: string, accept: boolean) {
-    await run(() => api(`/api/v1/workers/me/offers/${id}/${accept ? "accept" : "decline"}`, token, { method: "POST", body: JSON.stringify({}) }), accept ? "Offer accepted." : "Offer declined.", () => loadOffers());
+    await run(() => api(`/api/v1/workers/me/offers/${id}/${accept ? "accept" : "decline"}`, { method: "POST", body: JSON.stringify({}) }), accept ? "Offer accepted." : "Offer declined.", () => loadOffers());
   }
 
   return (
@@ -156,14 +150,10 @@ export default function Home() {
         <div className="intro-stat"><strong>01</strong><span>Retail & restaurants first</span></div>
       </section>
       <section className="connection panel">
-        <div className="section-heading"><div><p className="eyebrow">SECURE API CONNECTION</p><h2>Connect your account</h2></div><span className={configured ? "status status-ready" : "status"}>{configured ? "Token entered" : "Not connected"}</span></div>
-        <form className="connection-form" onSubmit={saveToken}>
-          <label className="field grow"><span>OIDC access token</span><input type="password" autoComplete="off" value={token} onChange={e => setToken(e.target.value)} placeholder="Paste a valid bearer token" /></label>
-          <button className="button button-secondary" disabled={!configured || busy}>Save token</button>
-          <button className="button" type="button" disabled={!configured || busy} onClick={connect}>Verify connection</button>
-        </form>
-        {identity && <p className="subtle">Authenticated identity loaded successfully.</p>}
-        <p className="hint">Development setup: token is held in session storage only. Configure the API URL with NEXT_PUBLIC_API_BASE_URL and enable the frontend origin in CORS_ALLOWED_ORIGINS. Production should replace manual token entry with your OIDC provider's Authorization Code + PKCE flow.</p>
+        <div className="section-heading"><div><p className="eyebrow">SECURE API CONNECTION</p><h2>Organization sign-in</h2></div><span className={configured ? "status status-ready" : "status"}>{configured ? "Authenticated" : "Sign-in required"}</span></div>
+        <div className="connection-form"><p className="subtle">Sign in through your organization’s OIDC identity provider. API access tokens remain server-side in an encrypted session cookie.</p><AuthControls />{configured && <button className="button button-secondary" disabled={busy} onClick={connect}>Verify API access</button>}</div>
+        {identity && <p className="subtle">Authenticated API identity verified.</p>}
+        <p className="hint">Configure the OIDC issuer, client ID, client secret and server-side API URL in the deployment environment. The backend continues to enforce tenant membership and permissions.</p>
       </section>
 
       <nav className="tabs" aria-label="Workspace">
