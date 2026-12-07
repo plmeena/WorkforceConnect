@@ -1,2 +1,55 @@
 # WorkforceConnect
-Intelligent platform for staffing and jobs
+
+**Intelligent workforce availability, matching and scheduling platform.**
+
+WorkforceConnect connects organizations that need hourly coverage with people who have the skills, qualifications and availability to fill shifts. Initial focus: retail and restaurants. Healthcare expansion requires separate credentialing, privacy and regulatory readiness.
+
+## Product capabilities
+- Employer organizations, locations, roles and staffing demand
+- Worker profiles, skills, qualifications, preferences and availability
+- Eligibility-aware matching, shift offers and acceptance
+- Shift lifecycle, attendance, timesheets and notifications
+- Multi-tenant APIs, audit trails, dashboards and integrations
+- AI-assisted forecasting and scheduling optimization with deterministic policy enforcement
+
+## Initial technology baseline
+
+| Area | Technology |
+|---|---|
+| Employer web | React, Next.js, TypeScript |
+| Worker mobile | React Native, TypeScript |
+| Core APIs | Java 25, Spring Boot |
+| Reactive workloads | Spring WebFlux where justified |
+| Optimization | Python, OR-Tools |
+| Data | PostgreSQL; Redis when justified |
+| Messaging | AWS SQS/SNS initially; evaluate MSK/Kafka later |
+| Cloud | AWS ECS Fargate, S3, API Gateway/ALB |
+| Infrastructure | Terraform, Docker |
+| Observability | OpenTelemetry, CloudWatch |
+| CI/CD | GitHub Actions |
+
+## Repository map
+- `frontend/` — employer portal and worker mobile app
+- `backend/` — domain-oriented Java services
+- `ai/` — matching, forecasting and optimization
+- `docs/` — product requirements, architecture, APIs and ADRs
+- `database/` — schema and migrations
+- `event-schemas/` — versioned event contracts
+- `infrastructure/` — AWS and Terraform
+- `tests/` — integration and end-to-end strategy
+
+## Engineering principles
+1. Enforce hard eligibility constraints deterministically; AI cannot bypass them.
+2. Keep employee-owned workforce scheduling distinct from external marketplace labor.
+3. Use tenant isolation, least privilege, audit trails and privacy-by-design.
+4. Version APIs and events; use idempotent consumers and transactional outbox.
+5. Use synthetic data outside production; never commit secrets or personal data.
+
+## Start here
+1. [Product overview](docs/requirements/product-overview.md)
+2. [Architecture](docs/architecture/overview.md)
+3. [OpenAPI starter](docs/api/openapi.yaml)
+4. [Delivery plan](docs/roadmap/initial-delivery-plan.md)
+5. [Contribution guide](CONTRIBUTING.md)
+
+**Status:** Repository foundation / architecture stage. Runtime implementation follows as vertical slices. No license has been selected; all rights reserved by default.
