@@ -437,6 +437,28 @@ paths:
       responses:
         '200': { description: Clock-out saved; unpaid break minutes are deducted }
         '409': { description: Worker is not clocked in or has an active break }
+  /api/v1/workers/me/attendance/{attendanceId}/correction:
+    put:
+      summary: Correct clock-in and clock-out times on a rejected timesheet
+      parameters:
+        - in: path
+          name: attendanceId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clockedInAt, clockedOutAt]
+              properties:
+                clockedInAt: { type: string, format: date-time }
+                clockedOutAt: { type: string, format: date-time }
+      responses:
+        '200': { description: Rejected timesheet corrected and ready for resubmission }
+        '403': { description: Attendance record does not belong to the worker }
+        '409': { description: Timesheet is not rejected }
   /api/v1/workers/me/attendance/{attendanceId}/submit:
     post:
       summary: Submit clocked-out timesheet for employer review
