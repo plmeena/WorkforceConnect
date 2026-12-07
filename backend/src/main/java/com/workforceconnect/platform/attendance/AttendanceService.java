@@ -294,8 +294,8 @@ public class AttendanceService {
             """,tenantId,actor,action,id);
     }
     private String csv(Object value) {
-        if(value==null)return "";
-        String v=value.toString().replace("\"","""");
-        return "\""+v.replace("\"","""")+"\"";
+        if (value == null) return "";
+        String escaped = value.toString().replace("\\"", "\\"\\"");
+        return "\\"" + escaped + "\\"";
     }
 }
