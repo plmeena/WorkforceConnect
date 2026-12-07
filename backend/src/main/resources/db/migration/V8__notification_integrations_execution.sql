@@ -41,3 +41,9 @@ CREATE TABLE integration_jobs (
     UNIQUE(integration_id,idempotency_key)
 );
 CREATE INDEX ix_integration_jobs_tenant ON integration_jobs(tenant_id,created_at DESC);
+
+ALTER TABLE webhook_delivery_attempts
+    ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    ADD COLUMN next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now();
+CREATE INDEX ix_webhook_delivery_retry ON webhook_delivery_attempts(status,next_attempt_at)
+    WHERE status='FAILED';
