@@ -57,7 +57,7 @@ class NotificationPreferenceControllerTest {
 
     @Test
     void invalidTimeZoneIsRejectedBeforePersistence() {
-        assertThrows(java.time.DateTimeException.class,()->controller.update(authentication,
+        assertThrows(IllegalArgumentException.class,()->controller.update(authentication,
             new NotificationPreferenceController.PreferenceRequest(true,false,false,true,"Not/AZone")));
         verify(jdbc,never()).update(anyString(),any(Object[].class));
     }
