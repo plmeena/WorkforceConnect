@@ -42,3 +42,8 @@ secrets/
 *.tfvars
 !*.tfvars.example
 crash.log
+
+# Expo / React Native
+.expo/
+web-build/
+*.tsbuildinfo
