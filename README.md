@@ -29,7 +29,7 @@ WorkforceConnect connects organizations that need hourly coverage with people wh
 | CI/CD | GitHub Actions |
 
 ## Repository map
-- `frontend/` — employer portal and worker mobile app
+- `frontend/` — Next.js employer portal and responsive worker web workspace; React Native worker app is planned
 - `backend/` — domain-oriented Java services
 - `ai/` — matching, forecasting and optimization
 - `docs/` — product requirements, architecture, APIs and ADRs
@@ -52,4 +52,4 @@ WorkforceConnect connects organizations that need hourly coverage with people wh
 4. [Delivery plan](docs/roadmap/initial-delivery-plan.md)
 5. [Contribution guide](CONTRIBUTING.md)
 
-**Status:** Repository foundation / architecture stage. Runtime implementation follows as vertical slices. No license has been selected; all rights reserved by default.
+**Status:** Backend vertical slices through notifications/integrations are implemented; the first responsive Next.js employer and worker web experience is in progress. No license has been selected; all rights reserved by default.
