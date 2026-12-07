@@ -1,6 +1,8 @@
 package com.workforceconnect.platform.worker;
 
 import java.util.Map;
+import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.UUID;
 
 import com.workforceconnect.platform.identity.IdentityService;
@@ -17,6 +19,21 @@ public class WorkerService {
     public WorkerService(JdbcTemplate jdbc, IdentityService identity) {
         this.jdbc = jdbc;
         this.identity = identity;
+    }
+
+    public Map<String, Object> getMyProfile(Authentication auth) {
+        UUID userId = identity.resolveOrCreate(auth);
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+            SELECT id, given_name AS "givenName", family_name AS "familyName",
+                   phone_e164 AS "phoneE164", home_postal_code AS "homePostalCode",
+                   preferred_travel_distance_km AS "preferredTravelDistanceKm",
+                   marketplace_visible AS "marketplaceVisible"
+            FROM worker_profiles WHERE user_id = ? AND status = 'ACTIVE'
+            """, userId);
+        if (rows.isEmpty()) return Map.of("profileExists", false);
+        Map<String, Object> result = new LinkedHashMap<>(rows.get(0));
+        result.put("profileExists", true);
+        return result;
     }
 
     @Transactional
