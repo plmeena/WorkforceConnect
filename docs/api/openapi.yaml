@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: WorkforceConnect API
   version: 0.4.0
-  description: Identity, tenant, employer, worker skills, availability, shift demand and deterministic workforce matching APIs.
+  description: Identity, tenant, employer, worker skills, availability, worker marketplace visibility, shift demand and deterministic workforce matching APIs.
 servers:
   - url: http://localhost:8080
     description: Local backend
@@ -291,3 +291,20 @@ paths:
         '400': { description: Invalid limit or demand identifier }
         '403': { description: Active tenant membership required }
         '409': { description: Demand is not open or its start time has passed }
+
+  /api/v1/workers/me/marketplace-visibility:
+    put:
+      summary: Set whether the authenticated worker is discoverable by employers
+      description: Worker-controlled opt-in. New profiles default to private and are excluded from matching until visible is true.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [visible]
+              properties:
+                visible: { type: boolean }
+      responses:
+        '200': { description: Marketplace visibility updated }
+        '409': { description: An active worker profile must exist }
