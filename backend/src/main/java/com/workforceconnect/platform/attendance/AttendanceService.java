@@ -9,6 +9,7 @@ import com.workforceconnect.platform.tenant.TenantAccessService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -129,6 +130,7 @@ public class AttendanceService {
                 UPDATE attendance_records SET status='REJECTED', employer_reviewed_at=now(),
                     reviewed_by=?, review_note=?, updated_at=now() WHERE id=?
                 """, reviewer, note, attendanceId);
+            enqueue(tenantId, workerUserId((UUID)record.get("workerId")), "TIMESHEET_REJECTED", attendanceId);
             enqueue(tenantId, workerUserId((UUID)record.get("workerId")), "TIMESHEET_REJECTED", attendanceId);
             audit(tenantId, reviewer, "TIMESHEET_REJECTED", attendanceId);
             return Map.of("attendanceId", attendanceId, "status", "REJECTED");
