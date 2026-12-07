@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: WorkforceConnect API
-  version: 0.4.0
-  description: Identity, tenant, employer, worker skills, availability, worker marketplace visibility, shift demand and deterministic workforce matching APIs.
+  version: 0.5.0
+  description: Identity, tenant, employer, worker skills, availability, worker marketplace visibility, shift demand, deterministic workforce matching, shift offers and assignment lifecycle APIs.
 servers:
   - url: http://localhost:8080
     description: Local backend
@@ -291,6 +291,96 @@ paths:
         '400': { description: Invalid limit or demand identifier }
         '403': { description: Active tenant membership required }
         '409': { description: Demand is not open or its start time has passed }
+
+
+  /api/v1/tenants/{tenantId}/shift-demands/{demandId}/offers:
+    post:
+      summary: Create an offer for a currently eligible worker
+      description: Re-evaluates deterministic matching eligibility, requires marketplace opt-in, and reserves the worker time window. Offer expires after 24 hours.
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: demandId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [workerId]
+              properties:
+                workerId: { type: string, format: uuid }
+      responses:
+        '201': { description: Offer created and notification event queued in outbox }
+        '400': { description: Worker is not eligible }
+        '403': { description: Employer tenant role required }
+        '409': { description: Demand is full, closed, or worker has an overlapping assignment }
+  /api/v1/workers/me/offers:
+    get:
+      summary: List offers and recent responses for the authenticated worker
+      responses:
+        '200': { description: Worker's offers with shift, employer, location and status }
+        '409': { description: Active worker profile required }
+  /api/v1/workers/me/offers/{offerId}/accept:
+    post:
+      summary: Accept a pending offer
+      parameters:
+        - in: path
+          name: offerId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200': { description: Offer confirmed, or EXPIRED if its expiry elapsed }
+        '403': { description: Offer does not belong to the authenticated worker }
+        '409': { description: Offer is no longer pending or shift capacity is filled }
+  /api/v1/workers/me/offers/{offerId}/decline:
+    post:
+      summary: Decline a pending offer
+      parameters:
+        - in: path
+          name: offerId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, maxLength: 500 }
+      responses:
+        '200': { description: Offer declined }
+        '403': { description: Offer does not belong to the authenticated worker }
+        '409': { description: Offer is no longer pending }
+  /api/v1/tenants/{tenantId}/shift-demands/{demandId}/staffing:
+    get:
+      summary: Get confirmed staffing and pending offer counts for a demand
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: demandId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Headcount, confirmed count, open slots and pending offers }
+        '403': { description: Active tenant membership required }
 
   /api/v1/workers/me/marketplace-visibility:
     put:
