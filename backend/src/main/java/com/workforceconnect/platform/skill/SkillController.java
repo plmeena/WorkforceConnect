@@ -28,6 +28,11 @@ public class SkillController {
         return service.listActiveSkills();
     }
 
+    @GetMapping("/workers/me/skills")
+    public List<Map<String, Object>> getMySkills(Authentication auth) {
+        return service.getMySkills(auth);
+    }
+
     @PutMapping("/workers/me/skills")
     public List<Map<String, Object>> replaceMySkills(
         @Valid @RequestBody List<@Valid WorkerSkillRequest> skills, Authentication auth) {
