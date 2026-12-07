@@ -25,13 +25,16 @@ public class WebhookDispatcher {
     private final ObjectProvider<SecretsManagerClient> secrets;
     private final boolean enabled;
     private final int batchSize;
+    private final Set<String> allowedHosts;
     private final HttpClient client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
         .followRedirects(HttpClient.Redirect.NEVER).build();
 
     public WebhookDispatcher(JdbcTemplate jdbc,ObjectProvider<SecretsManagerClient> secrets,
             @Value("${workforceconnect.webhooks.enabled:false}") boolean enabled,
-            @Value("${workforceconnect.webhooks.batch-size:20}") int batchSize) {
+            @Value("${workforceconnect.webhooks.batch-size:20}") int batchSize,
+            @Value("${workforceconnect.webhooks.allowed-hosts:}") String allowedHosts) {
         this.jdbc=jdbc;this.secrets=secrets;this.enabled=enabled;this.batchSize=Math.max(1,Math.min(batchSize,100));
+        this.allowedHosts=Arrays.stream(allowedHosts.split(",")).map(String::trim).map(String::toLowerCase).filter(v->!v.isBlank()).collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     @Scheduled(fixedDelayString="${workforceconnect.webhooks.poll-interval-ms:10000}")
@@ -77,7 +80,7 @@ public class WebhookDispatcher {
         if(attempt==null)return;
         Integer httpStatus=null;String error=null;
         try {
-            URI uri=validatePublicHttpsUrl((String)item.get("url"));
+            URI uri=validatePublicHttpsUrl((String)item.get("url"),allowedHosts);
             SecretsManagerClient client=secrets.getIfAvailable();
             if(client==null)throw new IllegalStateException("AWS Secrets Manager is not enabled");
             String secret=client.getSecretValue(GetSecretValueRequest.builder()
@@ -108,11 +111,13 @@ public class WebhookDispatcher {
         }
     }
 
-    public static URI validatePublicHttpsUrl(String value) throws Exception {
+    public static URI validatePublicHttpsUrl(String value,Set<String> allowedHosts) throws Exception {
         URI uri=URI.create(value);
         if(!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost()==null || uri.getUserInfo()!=null
                 || (uri.getPort()!=-1 && uri.getPort()!=443) || uri.getFragment()!=null)
             throw new IllegalArgumentException("Webhook URL must be HTTPS on port 443 without user info or fragments");
+        if(allowedHosts==null || !allowedHosts.contains(uri.getHost().toLowerCase(Locale.ROOT)))
+            throw new IllegalArgumentException("Webhook host is not on the configured host allowlist");
         if(isIpLiteral(uri.getHost()))throw new IllegalArgumentException("IP-literal webhook hosts are not allowed");
         for(InetAddress address:InetAddress.getAllByName(uri.getHost())) {
             if(address.isAnyLocalAddress()||address.isLoopbackAddress()||address.isLinkLocalAddress()
