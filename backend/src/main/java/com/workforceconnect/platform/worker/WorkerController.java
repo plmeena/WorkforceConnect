@@ -26,6 +26,11 @@ public class WorkerController {
 
     public record MarketplaceVisibilityRequest(@NotNull Boolean visible) {}
 
+    @GetMapping("/me")
+    public Map<String, Object> getMyProfile(Authentication auth) {
+        return service.getMyProfile(auth);
+    }
+
     @PutMapping("/me/marketplace-visibility")
     public Map<String, Object> setMarketplaceVisibility(@Valid @RequestBody MarketplaceVisibilityRequest request,
         Authentication auth) {
