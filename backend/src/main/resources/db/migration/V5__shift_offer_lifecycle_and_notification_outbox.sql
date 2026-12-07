@@ -1,3 +1,10 @@
+-- Permit a declined or expired worker to receive a later offer while keeping
+-- at most one active offer/assignment for the same worker and shift.
+ALTER TABLE shift_assignments DROP CONSTRAINT uq_shift_assignment_worker_demand;
+CREATE UNIQUE INDEX uq_shift_assignment_active_worker_demand
+    ON shift_assignments(shift_demand_id, worker_id)
+    WHERE status IN ('OFFERED', 'RESERVED', 'CONFIRMED');
+
 ALTER TABLE shift_assignments DROP CONSTRAINT shift_assignments_status_check;
 ALTER TABLE shift_assignments ADD CONSTRAINT shift_assignments_status_check
     CHECK (status IN ('OFFERED', 'RESERVED', 'CONFIRMED', 'CANCELLED', 'DECLINED', 'COMPLETED', 'EXPIRED'));
