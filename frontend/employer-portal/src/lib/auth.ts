@@ -1,8 +1,16 @@
 import type { NextAuthOptions } from "next-auth";
+import type { OAuthConfig } from "next-auth/providers";
 import type { JWT } from "next-auth/jwt";
-import OIDCProvider from "next-auth/providers/oidc";
 
-const issuer = process.env.OIDC_ISSUER_URL;
+type OIDCProfile = {
+  sub: string;
+  name?: string;
+  preferred_username?: string;
+  email?: string;
+  picture?: string;
+};
+
+const issuer = process.env.OIDC_ISSUER_URL?.replace(/\/$/, "");
 const clientId = process.env.OIDC_CLIENT_ID;
 const clientSecret = process.env.OIDC_CLIENT_SECRET;
 
@@ -10,18 +18,28 @@ if (!issuer || !clientId || !clientSecret) {
   throw new Error("OIDC_ISSUER_URL, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET must be configured on the server.");
 }
 
+const workforceConnectProvider: OAuthConfig<OIDCProfile> = {
+  id: "workforceconnect",
+  name: "WorkforceConnect SSO",
+  type: "oauth",
+  wellKnown: `${issuer}/.well-known/openid-configuration`,
+  clientId,
+  clientSecret,
+  authorization: { params: { scope: "openid profile email" } },
+  idToken: true,
+  checks: ["pkce", "state"],
+  profile(profile) {
+    return {
+      id: profile.sub,
+      name: profile.name ?? profile.preferred_username ?? null,
+      email: profile.email ?? null,
+      image: profile.picture ?? null
+    };
+  }
+};
+
 export const authOptions: NextAuthOptions = {
-  providers: [
-    OIDCProvider({
-      id: "workforceconnect",
-      name: "WorkforceConnect SSO",
-      issuer,
-      clientId,
-      clientSecret,
-      authorization: { params: { scope: "openid profile email" } },
-      checks: ["pkce", "state"]
-    })
-  ],
+  providers: [workforceConnectProvider],
   secret: process.env.NEXTAUTH_SECRET,
   session: { strategy: "jwt", maxAge: 8 * 60 * 60, updateAge: 15 * 60 },
   pages: { signIn: "/login" },
