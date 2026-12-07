@@ -1,7 +1,10 @@
 package com.workforceconnect.platform.notification;
 
+import java.time.ZoneId;
 import java.util.Map;
 import java.util.UUID;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -11,9 +14,16 @@ import org.springframework.web.bind.annotation.*;
 public class NotificationPreferenceController {
     private final JdbcTemplate jdbc;
     private final com.workforceconnect.platform.identity.IdentityService identity;
-    public NotificationPreferenceController(JdbcTemplate jdbc, com.workforceconnect.platform.identity.IdentityService identity) {
-        this.jdbc=jdbc; this.identity=identity;
+
+    public NotificationPreferenceController(JdbcTemplate jdbc,
+            com.workforceconnect.platform.identity.IdentityService identity) {
+        this.jdbc=jdbc;
+        this.identity=identity;
     }
+
+    public record PreferenceRequest(Boolean emailEnabled, Boolean smsEnabled,
+            Boolean pushEnabled, Boolean inAppEnabled, @Size(max=100) String timezone) {}
+
     @GetMapping
     public Map<String,Object> get(Authentication auth) {
         UUID user=identity.resolveOrCreate(auth);
@@ -28,15 +38,16 @@ public class NotificationPreferenceController {
                 "timezone",rs.getString(7)):Map.of("emailEnabled",true,"smsEnabled",false,
                     "pushEnabled",false,"inAppEnabled",true,"timezone","UTC"),user);
     }
+
     @PutMapping
-    public Map<String,Object> update(Authentication auth,@RequestBody Map<String,Object> body) {
+    public Map<String,Object> update(Authentication auth,@Valid @RequestBody PreferenceRequest body) {
         UUID user=identity.resolveOrCreate(auth);
-        boolean email=Boolean.TRUE.equals(body.get("emailEnabled"));
-        boolean sms=Boolean.TRUE.equals(body.get("smsEnabled"));
-        boolean push=Boolean.TRUE.equals(body.get("pushEnabled"));
-        boolean inApp=!Boolean.FALSE.equals(body.get("inAppEnabled"));
-        String zone=body.getOrDefault("timezone","UTC").toString();
-        java.time.ZoneId.of(zone);
+        boolean email=body.emailEnabled()==null || body.emailEnabled();
+        boolean sms=Boolean.TRUE.equals(body.smsEnabled());
+        boolean push=Boolean.TRUE.equals(body.pushEnabled());
+        boolean inApp=body.inAppEnabled()==null || body.inAppEnabled();
+        String zone=body.timezone()==null || body.timezone().isBlank()?"UTC":body.timezone();
+        ZoneId.of(zone);
         jdbc.update("""
             INSERT INTO user_notification_preferences(user_id,email_enabled,sms_enabled,push_enabled,in_app_enabled,timezone)
             VALUES (?,?,?,?,?,?)
