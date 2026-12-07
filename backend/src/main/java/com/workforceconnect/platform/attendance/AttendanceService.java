@@ -104,8 +104,9 @@ public class AttendanceService {
             UPDATE attendance_records SET status='SUBMITTED', worker_submitted_at=now(),
                 review_note=NULL, employer_reviewed_at=NULL, reviewed_by=NULL, updated_at=now() WHERE id=?
             """, attendanceId);
-        enqueue((UUID)record.get("tenantId"), (UUID)record.get("employerUserId"),
-            "TIMESHEET_SUBMITTED", attendanceId);
+        UUID employerRecipient = tenantNotificationRecipient((UUID)record.get("tenantId"));
+        if (employerRecipient != null)
+            enqueue((UUID)record.get("tenantId"), employerRecipient, "TIMESHEET_SUBMITTED", attendanceId);
         audit((UUID)record.get("tenantId"), userId, "TIMESHEET_SUBMITTED", attendanceId);
         return Map.of("attendanceId", attendanceId, "status", "SUBMITTED");
     }
@@ -273,15 +274,13 @@ public class AttendanceService {
 
     private Map<String,Object> lockWorkerAttendance(UUID id, UUID userId) {
         Map<String,Object> m=jdbc.query("""
-            SELECT ar.id,ar.tenant_id,ar.worker_id,ar.shift_assignment_id,ar.status,ar.clocked_in_at,
-                sa.shift_demand_id,tm.user_id AS employer_user_id
-            FROM attendance_records ar JOIN shift_assignments sa ON sa.id=ar.shift_assignment_id
-            JOIN tenant_memberships tm ON tm.tenant_id=ar.tenant_id AND tm.role = 'OWNER' AND tm.status='ACTIVE'
+            SELECT ar.id,ar.tenant_id,ar.worker_id,ar.shift_assignment_id,ar.status,ar.clocked_in_at
+            FROM attendance_records ar
             WHERE ar.id=? AND ar.worker_id=(SELECT id FROM worker_profiles WHERE user_id=?)
-            ORDER BY tm.created_at LIMIT 1 FOR UPDATE OF ar
+            FOR UPDATE OF ar
             """,rs->rs.next()?Map.of("tenantId",rs.getObject("tenant_id",UUID.class),"workerId",rs.getObject("worker_id",UUID.class),
                 "assignmentId",rs.getObject("shift_assignment_id",UUID.class),"status",rs.getString("status"),
-                "clockedInAt",rs.getTimestamp("clocked_in_at").toInstant(),"employerUserId",rs.getObject("employer_user_id",UUID.class)):null,id,userId);
+                "clockedInAt",rs.getTimestamp("clocked_in_at").toInstant()):null,id,userId);
         if(m==null)throw new AccessDeniedException("Attendance record is not available to this worker");
         return m;
     }
@@ -302,6 +301,15 @@ public class AttendanceService {
         m.put("workedMinutes",rs.getObject("worked_minutes"));m.put("startsAt",rs.getTimestamp("starts_at").toInstant());
         m.put("timezone",rs.getString("timezone"));m.put("hourlyPayAmount",rs.getBigDecimal("hourly_pay_amount"));
         m.put("currencyCode",rs.getString("currency_code"));return m;
+    }
+
+    private UUID tenantNotificationRecipient(UUID tenantId) {
+        return jdbc.query("""
+            SELECT user_id FROM tenant_memberships
+            WHERE tenant_id=? AND status='ACTIVE' AND role IN ('OWNER','ADMIN','MANAGER')
+            ORDER BY CASE role WHEN 'OWNER' THEN 0 WHEN 'ADMIN' THEN 1 ELSE 2 END, created_at
+            LIMIT 1
+            """, rs -> rs.next() ? rs.getObject("user_id", UUID.class) : null, tenantId);
     }
 
     private UUID workerUserId(UUID workerId) {
