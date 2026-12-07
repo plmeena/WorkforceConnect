@@ -1,0 +1,36 @@
+name: Worker Mobile CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/worker-mobile/**"
+      - ".github/workflows/worker-mobile-ci.yml"
+  pull_request:
+    paths:
+      - "frontend/worker-mobile/**"
+      - ".github/workflows/worker-mobile-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  worker-mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/worker-mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/worker-mobile/package.json
+      - name: Install dependencies
+        run: npm install
+      - name: TypeScript checks
+        run: npm run typecheck
+      - name: Export native bundles
+        run: npx expo export --platform ios --platform android
