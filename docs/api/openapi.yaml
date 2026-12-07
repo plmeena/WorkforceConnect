@@ -557,6 +557,30 @@ paths:
             text/csv:
               schema: { type: string }
 
+
+  /api/v1/users/me/notification-preferences:
+    get:
+      summary: Read the authenticated user's notification channel preferences
+      responses:
+        '200': { description: Channel preferences and notification time zone }
+    put:
+      summary: Update the authenticated user's notification channel preferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                emailEnabled: { type: boolean, default: true }
+                smsEnabled: { type: boolean, default: false }
+                pushEnabled: { type: boolean, default: false }
+                inAppEnabled: { type: boolean, default: true }
+                timezone: { type: string, example: America/Chicago }
+      responses:
+        '200': { description: Preferences saved }
+        '400': { description: Invalid time zone }
+
   /api/v1/workers/me/marketplace-visibility:
     put:
       summary: Set whether the authenticated worker is discoverable by employers
