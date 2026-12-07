@@ -1,4 +1,5 @@
 ALTER TABLE shift_assignments ADD CONSTRAINT uq_shift_assignment_tenant_id UNIQUE (tenant_id, id);
+ALTER TABLE shift_assignments ADD CONSTRAINT uq_shift_assignment_id_worker UNIQUE (id, worker_id);
 
 CREATE TABLE tenant_timekeeping_policies (
     tenant_id UUID PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
@@ -37,6 +38,9 @@ CREATE TABLE attendance_records (
     CONSTRAINT fk_attendance_tenant_assignment
         FOREIGN KEY (tenant_id, shift_assignment_id)
         REFERENCES shift_assignments(tenant_id, id),
+    CONSTRAINT fk_attendance_assignment_worker
+        FOREIGN KEY (shift_assignment_id, worker_id)
+        REFERENCES shift_assignments(id, worker_id),
     CONSTRAINT ck_attendance_clock_order
         CHECK (clocked_out_at IS NULL OR clocked_out_at > clocked_in_at),
     CONSTRAINT ck_attendance_pay_currency
