@@ -82,9 +82,9 @@ public class WebhookDispatcher {
         Integer httpStatus=null;String error=null;
         try {
             URI uri=validatePublicHttpsUrl((String)item.get("url"),allowedHosts);
-            SecretsManagerClient client=secrets.getIfAvailable();
-            if(client==null)throw new IllegalStateException("AWS Secrets Manager is not enabled");
-            String secret=client.getSecretValue(GetSecretValueRequest.builder()
+            SecretsManagerClient secretsClient=secrets.getIfAvailable();
+            if(secretsClient==null)throw new IllegalStateException("AWS Secrets Manager is not enabled");
+            String secret=secretsClient.getSecretValue(GetSecretValueRequest.builder()
                 .secretId((String)item.get("secret")).build()).secretString();
             String body="{\"id\":\""+outbox+"\",\"event\":\""+item.get("event")+
                 "\",\"aggregateType\":\""+item.get("aggregateType")+"\",\"aggregateId\":\""+
