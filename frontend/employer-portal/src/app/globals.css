@@ -92,3 +92,24 @@ footer span:first-child { color: var(--ink); font-weight: 800; }
   .section-heading { align-items: start; }
   footer { flex-direction: column; gap: 7px; }
 }
+
+.auth-controls { display: flex; align-items: center; gap: 10px; }
+.login-shell { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.login-card { width: min(100%, 480px); padding: 34px; background: white; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 12px 40px rgba(20,48,60,.07); }
+.login-card .brand { margin-bottom: 40px; }
+.login-card h1 { font-size: 32px; letter-spacing: -1px; }
+.login-card .button { margin-top: 22px; }
+.operations-dashboard { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 16px; margin-top: 18px; }
+.dashboard-card .section-heading, .calendar-card .section-heading { margin-bottom: 14px; }
+.metric-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.metric { padding: 12px; border-radius: 9px; background: var(--canvas); display: flex; flex-direction: column; gap: 5px; }
+.metric span { color: var(--muted); font-size: 10px; }
+.metric strong { font-size: 22px; }
+.calendar-nav { display: flex; gap: 5px; }
+.calendar-nav button { width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 7px; background: white; color: var(--ink); font-size: 18px; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
+.calendar-weekday { text-align: center; color: var(--muted); font-size: 10px; padding: 5px 0; }
+.calendar-day { min-height: 58px; padding: 5px; background: #f7f9fa; border-radius: 6px; font-size: 10px; overflow: hidden; }
+.calendar-empty { background: transparent; }
+.calendar-day small { display: block; margin-top: 4px; padding: 3px; border-radius: 4px; background: var(--teal-soft); color: var(--teal-dark); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; }
+@media (max-width: 760px) { .operations-dashboard { grid-template-columns: 1fr; } .login-card { padding: 24px; } }
