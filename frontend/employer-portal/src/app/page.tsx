@@ -102,7 +102,7 @@ export default function Home() {
   }
 
   async function loadMatches() {
-    await run(() => api<MatchResult>(`/api/v1/tenants/${tenantId}/shift-demands/${demandId}/matches?limit=50`, token), "Eligible candidates loaded.", setMatches);
+    await run(() => api<MatchResult>(`/api/v1/tenants/${tenantId}/shift-demands/${demandId}/matches?limit=50`), "Eligible candidates loaded.", setMatches);
   }
 
   async function sendOffer(worker: string) {
@@ -110,7 +110,7 @@ export default function Home() {
   }
 
   async function loadSkills() {
-    await run(() => api<Skill[]>("/api/v1/skills", token), "Skill catalogue loaded.", setSkills);
+    await run(() => api<Skill[]>("/api/v1/skills"), "Skill catalogue loaded.", setSkills);
   }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
@@ -135,7 +135,7 @@ export default function Home() {
   }
 
   async function loadOffers() {
-    await run(() => api<Array<Record<string, unknown>>>("/api/v1/workers/me/offers", token), "Your offers loaded.", setOffers);
+    await run(() => api<Array<Record<string, unknown>>>("/api/v1/workers/me/offers"), "Your offers loaded.", setOffers);
   }
 
   async function respondOffer(id: string, accept: boolean) {
