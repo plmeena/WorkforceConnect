@@ -19,11 +19,11 @@ export default function Home() {
   const [employerId, setEmployerId] = useState("");
   const [locationId, setLocationId] = useState("");
   const [demandId, setDemandId] = useState("");
-  const [workerId, setWorkerId] = useState("");
   const [matches, setMatches] = useState<MatchResult | null>(null);
   const [offers, setOffers] = useState<Array<Record<string, unknown>>>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
-  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [requiredSkills, setRequiredSkills] = useState<string[]>([]);
+  const [workerSkills, setWorkerSkills] = useState<string[]>([]);
   const [availabilityDay, setAvailabilityDay] = useState("6");
   const [profile, setProfile] = useState({ givenName: "", familyName: "", phoneE164: "", homePostalCode: "", preferredTravelDistanceKm: "15" });
 
@@ -88,14 +88,16 @@ export default function Home() {
 
   async function createDemand(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const data = new FormData(event.currentTarget);
-    const timezone = String(data.get("timezone"));
-    const start = localDateTimeToIso(String(data.get("startsAt")), timezone);
-    const end = localDateTimeToIso(String(data.get("endsAt")), timezone);
-    await run(() => api<Record<string, unknown>>(`/api/v1/tenants/${tenantId}/shift-demands`, token, { method: "POST", body: JSON.stringify({
-      employerId, locationId, roleTitle: data.get("roleTitle"), description: data.get("description"), startsAt: start, endsAt: end,
-      timezone: data.get("timezone"), headcount: Number(data.get("headcount")), hourlyPayAmount: Number(data.get("hourlyPayAmount")),
-      currencyCode: data.get("currencyCode"), requiredSkills: selectedSkills.map(skillCode => ({ skillCode, minimumProficiency: "BEGINNER", required: true }))
-    }) }), "Draft shift demand created.", value => { const id = recordId(value); if (id) setDemandId(id); });
+    await run(() => {
+      const timezone = String(data.get("timezone"));
+      const start = localDateTimeToIso(String(data.get("startsAt")), timezone);
+      const end = localDateTimeToIso(String(data.get("endsAt")), timezone);
+      return api<Record<string, unknown>>(`/api/v1/tenants/${tenantId}/shift-demands`, token, { method: "POST", body: JSON.stringify({
+        employerId, locationId, roleTitle: data.get("roleTitle"), description: data.get("description"), startsAt: start, endsAt: end,
+        timezone, headcount: Number(data.get("headcount")), hourlyPayAmount: Number(data.get("hourlyPayAmount")),
+        currencyCode: data.get("currencyCode"), requiredSkills: requiredSkills.map(skillCode => ({ skillCode, minimumProficiency: "BEGINNER", required: true }))
+      }) });
+    }, "Draft shift demand created.", value => { const id = recordId(value); if (id) setDemandId(id); });
   }
 
   async function publishDemand() {
@@ -120,7 +122,7 @@ export default function Home() {
   }
 
   async function saveSkills() {
-    await run(() => api("/api/v1/workers/me/skills", token, { method: "PUT", body: JSON.stringify(selectedSkills.map(skillCode => ({ skillCode, proficiency: "INTERMEDIATE" }))) }), "Worker skills saved.");
+    await run(() => api("/api/v1/workers/me/skills", token, { method: "PUT", body: JSON.stringify(workerSkills.map(skillCode => ({ skillCode, proficiency: "INTERMEDIATE" }))) }), "Worker skills saved.");
   }
 
   async function saveAvailability(event: FormEvent<HTMLFormElement>) {
@@ -212,7 +214,7 @@ export default function Home() {
                 <div className="two-fields"><Field label="Start (local)" name="startsAt" type="datetime-local" required /><Field label="End (local)" name="endsAt" type="datetime-local" required /></div>
                 <div className="two-fields"><Field label="Headcount" name="headcount" type="number" defaultValue="2" required /><Field label="Hourly pay" name="hourlyPayAmount" type="number" step="0.01" defaultValue="18" required /></div>
                 <div className="two-fields"><Field label="Currency" name="currencyCode" defaultValue="USD" required /><Field label="IANA time zone" name="timezone" defaultValue="America/Chicago" required /></div>
-                <SkillPicker skills={skills} selected={selectedSkills} onToggle={code => setSelectedSkills(old => old.includes(code) ? old.filter(x => x !== code) : [...old, code])} onLoad={loadSkills} busy={busy} />
+                <SkillPicker skills={skills} selected={requiredSkills} onToggle={code => setRequiredSkills(old => old.includes(code) ? old.filter(x => x !== code) : [...old, code])} onLoad={loadSkills} busy={busy} />
                 <button className="button" disabled={!configured || !tenantId || !employerId || !locationId || busy}>Create draft shift</button>
               </form>
               <IdValue label="Demand ID" value={demandId} onChange={setDemandId} />
@@ -238,8 +240,8 @@ export default function Home() {
             </article>
             <article className="panel">
               <Step number="02" title="Skills and experience" description="Choose skills from the shared retail and restaurant taxonomy." />
-              <SkillPicker skills={skills} selected={selectedSkills} onToggle={code => setSelectedSkills(old => old.includes(code) ? old.filter(x => x !== code) : [...old, code])} onLoad={loadSkills} busy={busy} />
-              <button className="button" disabled={!configured || !selectedSkills.length || busy} onClick={saveSkills}>Save my skills</button>
+              <SkillPicker skills={skills} selected={workerSkills} onToggle={code => setWorkerSkills(old => old.includes(code) ? old.filter(x => x !== code) : [...old, code])} onLoad={loadSkills} busy={busy} />
+              <button className="button" disabled={!configured || !workerSkills.length || busy} onClick={saveSkills}>Save my skills</button>
               <p className="hint">Skills are self-declared until an employer or authorized process verifies them.</p>
             </article>
             <article className="panel">
@@ -257,7 +259,7 @@ export default function Home() {
               <div className="button-row"><button className="button" disabled={!configured || busy} onClick={() => setVisibility(true)}>Make me discoverable</button><button className="button button-secondary" disabled={!configured || busy} onClick={() => setVisibility(false)}>Pause discovery</button></div>
               <div className="divider" />
               <button className="button button-secondary" disabled={!configured || busy} onClick={loadOffers}>Refresh my shift offers</button>
-              {offers.map((offer, index) => <div className="offer" key={String(offer.id ?? index)}><div><strong>{String(offer.roleTitle ?? offer.shiftTitle ?? "Shift offer")}</strong><p>{String(offer.startsAt ?? "")} · {String(offer.status ?? "PENDING")}</p></div><div className="button-row"><button className="button button-small" disabled={busy} onClick={() => respondOffer(String(offer.id), true)}>Accept</button><button className="button button-small button-secondary" disabled={busy} onClick={() => respondOffer(String(offer.id), false)}>Decline</button></div></div>)}
+              {offers.map((offer, index) => <div className="offer" key={String(offer.offerId ?? index)}><div><strong>{String(offer.roleTitle ?? offer.shiftTitle ?? "Shift offer")}</strong><p>{String(offer.startsAt ?? "")} · {String(offer.status ?? "PENDING")}</p></div><div className="button-row"><button className="button button-small" disabled={busy} onClick={() => respondOffer(String(offer.offerId), true)}>Accept</button><button className="button button-small button-secondary" disabled={busy} onClick={() => respondOffer(String(offer.offerId), false)}>Decline</button></div></div>)}
             </article>
           </div>
         </section>
