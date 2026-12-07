@@ -18,18 +18,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationOutboxDispatcher {
     private static final Logger log = LoggerFactory.getLogger(NotificationOutboxDispatcher.class);
     private final JdbcTemplate jdbc;
+    private final AwsNotificationChannelService awsChannels;
     private final ObjectProvider<JavaMailSender> mailSender;
     private final String fromAddress;
     private final boolean enabled;
     private final int batchSize;
     private final int maxAttempts;
 
-    public NotificationOutboxDispatcher(JdbcTemplate jdbc, ObjectProvider<JavaMailSender> mailSender,
+    public NotificationOutboxDispatcher(JdbcTemplate jdbc, AwsNotificationChannelService awsChannels, ObjectProvider<JavaMailSender> mailSender,
             @Value("${workforceconnect.notifications.email-from:no-reply@workforceconnect.invalid}") String fromAddress,
             @Value("${workforceconnect.notifications.enabled:false}") boolean enabled,
             @Value("${workforceconnect.notifications.batch-size:25}") int batchSize,
             @Value("${workforceconnect.notifications.max-attempts:8}") int maxAttempts) {
-        this.jdbc=jdbc; this.mailSender=mailSender; this.fromAddress=fromAddress;
+        this.jdbc=jdbc; this.awsChannels=awsChannels; this.mailSender=mailSender; this.fromAddress=fromAddress;
         this.enabled=enabled; this.batchSize=Math.max(1,Math.min(batchSize,200));
         this.maxAttempts=Math.max(1,Math.min(maxAttempts,20));
     }
@@ -66,6 +67,11 @@ public class NotificationOutboxDispatcher {
         UUID id=(UUID)row.get("id"), recipient=(UUID)row.get("recipient");
         String channel=(String)row.get("channel");
         try {
+            if ("SMS".equals(channel) || "PUSH".equals(channel)) {
+                awsChannels.deliver(id,recipient,channel,(String)row.get("event"));
+                finish(id,"SENT",null,0);
+                return;
+            }
             if (!"EMAIL".equals(channel)) throw new UnsupportedOperationException(
                 "No provider adapter is configured for channel " + channel);
             JavaMailSender sender=mailSender.getIfAvailable();
@@ -92,7 +98,7 @@ public class NotificationOutboxDispatcher {
             finish(id,"SENT",null,0);
         } catch (Exception ex) {
             String error=ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage();
-            recordAttempt(id,channel,"smtp","FAILED",null,error);
+            recordAttempt(id,channel,"EMAIL".equals(channel)?"smtp":"aws-sns","FAILED",null,error);
             int attempts=(Integer)row.get("attempts");
             if(attempts>=maxAttempts) finish(id,"FAILED",error,0);
             else {
