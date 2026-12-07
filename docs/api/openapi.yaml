@@ -1,0 +1,35 @@
+openapi: 3.1.0
+info:
+  title: WorkforceConnect API
+  version: 0.1.0
+  description: Initial contract scaffold; endpoints will be added with implemented capabilities.
+servers:
+  - url: https://api.workforceconnect.example.com/v1
+    description: Placeholder hostname; not provisioned
+  - url: http://localhost:8080/v1
+    description: Local development
+tags:
+  - name: Health
+  - name: Employers
+  - name: Workers
+  - name: Availability
+  - name: Demand
+  - name: Shifts
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Service health check
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [UP]
