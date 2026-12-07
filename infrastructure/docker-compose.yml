@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: workforceconnect-postgres
+    environment:
+      POSTGRES_DB: workforceconnect
+      POSTGRES_USER: workforceconnect
+      POSTGRES_PASSWORD: workforceconnect
+    ports:
+      - "5432:5432"
+    volumes:
+      - workforceconnect-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U workforceconnect -d workforceconnect"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+volumes:
+  workforceconnect-postgres-data:
