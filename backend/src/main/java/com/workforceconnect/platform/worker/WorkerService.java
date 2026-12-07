@@ -41,6 +41,7 @@ public class WorkerService {
             ON CONFLICT (user_id) DO UPDATE
               SET given_name = EXCLUDED.given_name,
                   family_name = EXCLUDED.family_name,
+                  phone_verified_at = CASE WHEN worker_profiles.phone_e164 IS DISTINCT FROM EXCLUDED.phone_e164 THEN NULL ELSE worker_profiles.phone_verified_at END,
                   phone_e164 = EXCLUDED.phone_e164,
                   home_postal_code = EXCLUDED.home_postal_code,
                   preferred_travel_distance_km = EXCLUDED.preferred_travel_distance_km,
