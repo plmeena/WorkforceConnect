@@ -29,7 +29,8 @@ export default function WorkerHome(){
     clientId,redirectUri,responseType:AuthSession.ResponseType.Code,
     scopes:["openid","profile","email"],usePKCE:true
   },discovery);
-  const [signedIn,setSignedIn]=useState(false);\n  const [profileExists,setProfileExists]=useState(false);
+  const [signedIn,setSignedIn]=useState(false);
+  const [profileExists,setProfileExists]=useState(false);
   const [offers,setOffers]=useState<Offer[]>([]);
   const [skills,setSkills]=useState<Skill[]>([]);
   const [availabilityRules,setAvailabilityRules]=useState<AvailabilityRule[]>([]);
