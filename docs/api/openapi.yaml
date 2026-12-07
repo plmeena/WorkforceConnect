@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: WorkforceConnect API
-  version: 0.7.0
+  version: 0.8.0
   description: Identity, tenant, employer, worker skills, availability, worker marketplace visibility, shift demand, deterministic workforce matching, shift offers, attendance, timesheets and payroll export APIs.
 servers:
   - url: http://localhost:8080
@@ -159,6 +159,10 @@ paths:
         '201': { description: Location created }
         '403': { description: Active tenant membership required }
   /api/v1/workers/me:
+    get:
+      summary: Read authenticated worker profile and marketplace visibility
+      responses:
+        '200': { description: Worker profile; profileExists is false when not yet created }
     put:
       summary: Create or update authenticated worker profile
       requestBody:
@@ -174,6 +178,10 @@ paths:
       responses:
         '200': { description: Active skills ordered by category and name }
   /api/v1/workers/me/skills:
+    get:
+      summary: Read authenticated worker's saved skills and verification states
+      responses:
+        '200': { description: Saved worker skills; empty array when none are registered }
     put:
       summary: Replace authenticated worker's declared skills
       requestBody:
@@ -188,6 +196,10 @@ paths:
         '400': { description: Unknown skill code or invalid request }
         '409': { description: Worker profile must exist first }
   /api/v1/workers/me/availability/rules:
+    get:
+      summary: List authenticated worker's recurring availability rules
+      responses:
+        '200': { description: Saved availability rules; empty array when none exist }
     post:
       summary: Add recurring weekly availability rule
       requestBody:
