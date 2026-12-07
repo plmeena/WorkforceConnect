@@ -30,8 +30,11 @@ class NotificationOutboxDispatcherTest {
         JdbcTemplate jdbc=mock(JdbcTemplate.class);
         @SuppressWarnings("unchecked")
         ObjectProvider<JavaMailSender> provider=mock(ObjectProvider.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<SnsClient> sns=mock(ObjectProvider.class);
+        AwsNotificationChannelService channels=new AwsNotificationChannelService(jdbc,sns,false);
         NotificationOutboxDispatcher dispatcher=
-            new NotificationOutboxDispatcher(jdbc,provider,"noreply@example.test",true,500,30);
+            new NotificationOutboxDispatcher(jdbc,channels,provider,"noreply@example.test",true,500,30);
 
         dispatcher.claim();
 
