@@ -1,6 +1,7 @@
 package com.workforceconnect.platform.integration;
 
 import java.util.*;
+import java.net.URI;
 import com.workforceconnect.platform.tenant.TenantAccessService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
