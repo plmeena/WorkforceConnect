@@ -4,6 +4,7 @@ import java.util.Map;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -22,6 +23,14 @@ public class WorkerController {
         @Pattern(regexp="^$|^\\+[1-9][0-9]{7,14}$") String phoneE164,
         @Size(max=30) String homePostalCode,
         @Min(0) @Max(500) Integer preferredTravelDistanceKm) {}
+
+    public record MarketplaceVisibilityRequest(@NotNull Boolean visible) {}
+
+    @PutMapping("/me/marketplace-visibility")
+    public Map<String, Object> setMarketplaceVisibility(@Valid @RequestBody MarketplaceVisibilityRequest request,
+        Authentication auth) {
+        return service.setMarketplaceVisibility(auth, request.visible());
+    }
 
     @PutMapping("/me")
     @ResponseStatus(HttpStatus.OK)
