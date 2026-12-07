@@ -42,8 +42,7 @@ CREATE TABLE webhook_subscriptions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     target_url TEXT NOT NULL,
-    secret_hash VARCHAR(128) NOT NULL,
-    secret_value TEXT NOT NULL,
+    secret_reference VARCHAR(500) NOT NULL,
     event_types TEXT[] NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','PAUSED','REVOKED')),
     created_by UUID NOT NULL REFERENCES platform_users(id),
@@ -74,7 +73,6 @@ CREATE TABLE calendar_feed_tokens (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     worker_id UUID NOT NULL REFERENCES worker_profiles(id) ON DELETE CASCADE,
     token_hash VARCHAR(128) NOT NULL UNIQUE,
-    token_value TEXT NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','REVOKED')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     last_accessed_at TIMESTAMPTZ
