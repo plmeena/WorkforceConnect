@@ -30,3 +30,21 @@ management:
 workforceconnect:
   security:
     oidc-issuer-uri: ${OIDC_ISSUER_URI:}
+
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:false}
+workforceconnect:
+  security:
+    oidc-issuer-uri: ${OIDC_ISSUER_URI:}
+  notifications:
+    enabled: ${NOTIFICATIONS_ENABLED:false}
+    email-from: ${NOTIFICATION_EMAIL_FROM:no-reply@workforceconnect.invalid}
+    poll-interval-ms: ${NOTIFICATION_POLL_INTERVAL_MS:5000}
+    batch-size: ${NOTIFICATION_BATCH_SIZE:25}
+    max-attempts: ${NOTIFICATION_MAX_ATTEMPTS:8}
