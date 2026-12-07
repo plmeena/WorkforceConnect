@@ -8,6 +8,7 @@ import com.workforceconnect.platform.identity.IdentityService;
 import com.workforceconnect.platform.tenant.TenantAccessService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -128,6 +129,7 @@ public class AttendanceService {
                 UPDATE attendance_records SET status='REJECTED', employer_reviewed_at=now(),
                     reviewed_by=?, review_note=?, updated_at=now() WHERE id=?
                 """, reviewer, note, attendanceId);
+            enqueue(tenantId, workerUserId((UUID)record.get("workerId")), "TIMESHEET_REJECTED", attendanceId);
             audit(tenantId, reviewer, "TIMESHEET_REJECTED", attendanceId);
             return Map.of("attendanceId", attendanceId, "status", "REJECTED");
         }
@@ -263,7 +265,7 @@ public class AttendanceService {
             """,rs->rs.next()?Map.of("tenantId",rs.getObject("tenant_id",UUID.class),"workerId",rs.getObject("worker_id",UUID.class),
                 "assignmentId",rs.getObject("id",UUID.class),"status",rs.getString("status"),"startsAt",rs.getTimestamp("starts_at").toInstant(),"endsAt",rs.getTimestamp("ends_at").toInstant()):null,
             assignmentId,userId);
-        if(a==null)throw new IllegalArgumentException("Confirmed assignment not found");
+        if(a==null)throw new AccessDeniedException("Assignment is not available to this worker");
         return a;
     }
 
@@ -278,7 +280,7 @@ public class AttendanceService {
             """,rs->rs.next()?Map.of("tenantId",rs.getObject("tenant_id",UUID.class),"workerId",rs.getObject("worker_id",UUID.class),
                 "assignmentId",rs.getObject("shift_assignment_id",UUID.class),"status",rs.getString("status"),
                 "clockedInAt",rs.getTimestamp("clocked_in_at").toInstant(),"employerUserId",rs.getObject("employer_user_id",UUID.class)):null,id,userId);
-        if(m==null)throw new IllegalArgumentException("Attendance record not found");
+        if(m==null)throw new AccessDeniedException("Attendance record is not available to this worker");
         return m;
     }
 
