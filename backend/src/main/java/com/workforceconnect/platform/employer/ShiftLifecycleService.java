@@ -28,12 +28,13 @@ public class ShiftLifecycleService {
     @SuppressWarnings("unchecked")
     public Map<String, Object> createOffer(Authentication auth, UUID tenantId, UUID demandId, UUID workerId) {
         UUID actorId = access.requireRole(auth, tenantId, "OWNER", "ADMIN", "MANAGER", "RECRUITER");
+        lockDemand(tenantId, demandId);
+        expireDemandOffers(demandId);
         Map<String, Object> matches = matching.findMatches(auth, tenantId, demandId, 200);
         List<Map<String, Object>> candidates = (List<Map<String, Object>>) matches.get("candidates");
         if (candidates == null || candidates.stream().noneMatch(c -> workerId.equals(c.get("workerId"))))
             throw new IllegalArgumentException("Worker is not currently eligible for this shift");
 
-        lockDemand(tenantId, demandId);
         Map<String, Object> demand = demandState(tenantId, demandId);
         if (!"OPEN".equals(demand.get("status")) || !((Instant)demand.get("startsAt")).isAfter(Instant.now()))
             throw new IllegalStateException("Shift demand is no longer open for offers");
@@ -122,7 +123,7 @@ public class ShiftLifecycleService {
         if (!"OFFERED".equals(offer.get("status"))) throw new IllegalStateException("Offer is no longer pending");
         if (!((Instant)offer.get("expiresAt")).isAfter(Instant.now())) {
             jdbc.update("UPDATE shift_assignments SET status='EXPIRED', responded_at=now(), updated_at=now() WHERE id=?", offerId);
-            throw new IllegalStateException("Offer has expired");
+            return Map.of("offerId", offerId, "demandId", demandId, "status", "EXPIRED");
         }
         if (accept) {
             Map<String,Object> demand = demandState(tenantId, demandId);
@@ -183,11 +184,13 @@ public class ShiftLifecycleService {
     }
 
     private Map<String,Object> demandState(UUID tenantId, UUID demandId) {
-        return jdbc.query("""
+        Map<String,Object> result = jdbc.query("""
             SELECT id, status, starts_at, headcount FROM shift_demands WHERE id=? AND tenant_id=?
             """, rs -> rs.next() ? Map.of("id", rs.getObject("id", UUID.class),
                 "status", rs.getString("status"), "startsAt", rs.getTimestamp("starts_at").toInstant(),
                 "headcount", rs.getInt("headcount")) : null, demandId, tenantId);
+        if (result == null) throw new IllegalArgumentException("Shift demand not found in this tenant");
+        return result;
     }
 
     private int countAssignments(UUID demandId) {
@@ -201,6 +204,13 @@ public class ShiftLifecycleService {
     private int countConfirmed(UUID demandId) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM shift_assignments WHERE shift_demand_id=? AND status='CONFIRMED'",
             Integer.class, demandId);
+    }
+
+    private void expireDemandOffers(UUID demandId) {
+        jdbc.update("""
+            UPDATE shift_assignments SET status='EXPIRED', updated_at=now()
+            WHERE shift_demand_id=? AND status='OFFERED' AND offer_expires_at <= now()
+            """, demandId);
     }
 
     private void expireOffers(UUID demandId, UUID workerId) {
