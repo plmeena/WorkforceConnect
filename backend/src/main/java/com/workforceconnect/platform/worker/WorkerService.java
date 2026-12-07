@@ -20,6 +20,17 @@ public class WorkerService {
     }
 
     @Transactional
+    public Map<String, Object> setMarketplaceVisibility(Authentication auth, boolean visible) {
+        UUID userId = identity.resolveOrCreate(auth);
+        int changed = jdbc.update("""
+            UPDATE worker_profiles SET marketplace_visible = ?, updated_at = now()
+            WHERE user_id = ? AND status = 'ACTIVE'
+            """, visible, userId);
+        if (changed == 0) throw new IllegalStateException("Create an active worker profile before changing marketplace visibility");
+        return Map.of("marketplaceVisible", visible);
+    }
+
+    @Transactional
     public Map<String, Object> upsertMyProfile(Authentication auth, String givenName, String familyName,
                                                 String phoneE164, String homePostalCode, Integer travelDistanceKm) {
         UUID userId = identity.resolveOrCreate(auth);
