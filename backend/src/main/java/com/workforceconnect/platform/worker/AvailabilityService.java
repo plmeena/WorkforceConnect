@@ -23,6 +23,19 @@ public class AvailabilityService {
         this.identity = identity;
     }
 
+    public java.util.List<Map<String, Object>> listRules(Authentication auth) {
+        UUID userId = identity.resolveOrCreate(auth);
+        return jdbc.queryForList("""
+            SELECT r.id, r.iso_weekday AS "isoWeekday", r.start_time AS "startTime",
+                   r.end_time AS "endTime", r.timezone, r.effective_from AS "effectiveFrom",
+                   r.effective_until AS "effectiveUntil", r.status
+            FROM worker_availability_rules r
+            JOIN worker_profiles wp ON wp.id = r.worker_id
+            WHERE wp.user_id = ? AND wp.status = 'ACTIVE'
+            ORDER BY r.iso_weekday, r.start_time
+            """, userId);
+    }
+
     @Transactional
     public Map<String, Object> addRule(Authentication auth, int weekday, LocalTime start, LocalTime end,
                                        String timezone, LocalDate from, LocalDate until) {
