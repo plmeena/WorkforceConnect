@@ -52,4 +52,4 @@ WorkforceConnect connects organizations that need hourly coverage with people wh
 4. [Delivery plan](docs/roadmap/initial-delivery-plan.md)
 5. [Contribution guide](CONTRIBUTING.md)
 
-**Status:** Backend vertical slices through notifications/integrations are implemented; the first responsive Next.js employer and worker web experience is in progress. No license has been selected; all rights reserved by default.
+**Status:** Backend vertical slices through notifications/integrations are implemented. The Next.js employer/worker portal, server-side OIDC/BFF integration, staffing snapshot, initial shift calendar, Expo worker mobile starter and Playwright browser tests are committed. Real identity-provider configuration, persisted calendar listing, provider-specific token refresh, native push and production readiness gates remain. No license has been selected; all rights reserved by default.
