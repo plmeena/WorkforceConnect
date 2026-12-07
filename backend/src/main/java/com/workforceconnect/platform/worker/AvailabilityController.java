@@ -31,6 +31,11 @@ public class AvailabilityController {
         @NotBlank @Pattern(regexp="UNAVAILABLE|AVAILABLE") String exceptionType,
         @Size(max=300) String note) {}
 
+    @GetMapping("/rules")
+    public java.util.List<Map<String, Object>> listRules(Authentication auth) {
+        return service.listRules(auth);
+    }
+
     @PostMapping("/rules")
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Object> addRule(@Valid @RequestBody RuleRequest request, Authentication auth) {
