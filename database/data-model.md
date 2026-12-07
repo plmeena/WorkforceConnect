@@ -1,6 +1,6 @@
 # WorkforceConnect relational data model
 
-Migrations: `V1__identity_tenant_employer_worker.sql`, `V2__skills_availability_and_shift_demand.sql`, `V3__seed_initial_retail_and_restaurant_skills.sql`, `V4__shift_assignments_for_matching.sql`, and `V5__shift_offer_lifecycle_and_notification_outbox.sql`.
+Migrations: `V1__identity_tenant_employer_worker.sql`, `V2__skills_availability_and_shift_demand.sql`, `V3__seed_initial_retail_and_restaurant_skills.sql`, `V4__shift_assignments_for_matching.sql`, and `V5__shift_offer_lifecycle_and_notification_outbox.sql`, and `V6__attendance_timesheets_and_overtime.sql`.
 
 ## Core entities
 
@@ -15,6 +15,9 @@ Migrations: `V1__identity_tenant_employer_worker.sql`, `V2__skills_availability_
 - `shift_demand_required_skills`: skills and minimum proficiency required by a demand.
 - `shift_assignments`: shift offers and worker assignments, including offer expiry/response metadata; a database exclusion constraint prevents overlapping OFFERED, RESERVED or CONFIRMED time ranges.
 - `notification_outbox`: transactional durable events awaiting downstream notification delivery.
+- `attendance_records`: worker clock-in/out, timesheet state, calculated minutes, approval metadata and estimated pay.
+- `attendance_breaks`: individual paid/unpaid break intervals.
+- `tenant_timekeeping_policies`: tenant weekly overtime threshold and multiplier.
 - `audit_events`: append-oriented audit event storage foundation.
 
 ## Modeling decisions
@@ -32,6 +35,9 @@ Migrations: `V1__identity_tenant_employer_worker.sql`, `V2__skills_availability_
 - Matching is deterministic and employer-controlled: hard skill, full-shift availability and active-assignment overlap checks precede ranking. It does not create offers or assignments.
 - `shift_assignments` uses a PostgreSQL GiST exclusion constraint to prevent concurrent active time overlaps per worker. V5 offer acceptance locks the demand row and checks confirmed headcount before confirming; the exclusion constraint remains the final double-booking guard.
 - Offers expire after 24 hours. Expired offers transition to EXPIRED when the worker lists offers or an employer creates a new offer for that demand; a scheduled expiry worker is not yet implemented.
+- Attendance records are tied to both tenant/assignment and assignment/worker composite keys to prevent cross-tenant or worker mismatch. One attendance record is allowed per assignment. Breaks are stored as intervals, with at most one open break per attendance record.
+- V6 defaults weekly overtime to 40 hours at 1.5x. Approval calculates overtime in approval order across approved shifts within the local Monday–Sunday week. The tenant policy row is locked during approval to serialize concurrent calculations. This is a payroll estimate and does not implement jurisdiction-specific daily overtime or other wage rules.
+- Approved timesheets retain the hourly rate and calculated regular/overtime pay from the shift demand. Payroll CSV includes approved records only; it does not execute payroll.
 - Offer and response events are written to `notification_outbox` in the same transaction as the lifecycle change. A separate delivery worker/provider integration is still required.
 - Healthcare roles will require a separate credential model, expiration/revocation checks and privacy controls before healthcare matching is enabled.
 
@@ -49,6 +55,9 @@ erDiagram
   TENANTS ||--o{ SHIFT_DEMANDS : scopes
   SHIFT_DEMANDS ||--o{ SHIFT_DEMAND_REQUIRED_SKILLS : requires
   SHIFT_DEMANDS ||--o{ SHIFT_ASSIGNMENTS : fills
+  SHIFT_ASSIGNMENTS ||--o| ATTENDANCE_RECORDS : timekeeps
+  ATTENDANCE_RECORDS ||--o{ ATTENDANCE_BREAKS : records
+  TENANTS ||--o| TENANT_TIMEKEEPING_POLICIES : configures
   PLATFORM_USERS ||--o{ NOTIFICATION_OUTBOX : receives
   WORKER_PROFILES ||--o{ SHIFT_ASSIGNMENTS : accepts
   SKILLS ||--o{ SHIFT_DEMAND_REQUIRED_SKILLS : qualifies
