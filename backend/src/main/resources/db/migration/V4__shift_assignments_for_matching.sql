@@ -4,6 +4,8 @@ CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 ALTER TABLE shift_demands ADD CONSTRAINT uq_shift_demand_tenant_id UNIQUE (tenant_id, id);
 
+ALTER TABLE worker_profiles ADD COLUMN marketplace_visible BOOLEAN NOT NULL DEFAULT FALSE;
+
 CREATE TABLE shift_assignments (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id UUID NOT NULL REFERENCES tenants(id),
