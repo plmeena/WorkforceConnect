@@ -169,7 +169,7 @@ public class ShiftLifecycleService {
         access.requireRole(auth, tenantId, "OWNER", "ADMIN", "MANAGER", "RECRUITER", "VIEWER");
         Map<String,Object> demand = demandState(tenantId, demandId);
         Map<String,Object> counts = jdbc.queryForMap("""
-            SELECT COUNT(*) FILTER (WHERE status='CONFIRMED') AS confirmed,
+            SELECT COUNT(*) FILTER (WHERE status IN ('CONFIRMED','COMPLETED')) AS confirmed,
                    COUNT(*) FILTER (WHERE status='OFFERED' AND offer_expires_at > now()) AS pending_offers
             FROM shift_assignments WHERE shift_demand_id=?
             """, demandId);
