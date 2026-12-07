@@ -69,7 +69,7 @@ public class NotificationOutboxDispatcher {
             """, (rs,n) -> Map.of("id",rs.getObject("id",UUID.class),
                 "recipient",rs.getObject("recipient_user_id",UUID.class),
                 "event",rs.getString("event_type"),"payload",rs.getString("payload"),
-                "channel",rs.getString("delivery_channel"),"attempts",rs.getInt("attempts")), maxAttempts,batchSize); maxAttempts,batchSize);
+                "channel",rs.getString("delivery_channel"),"attempts",rs.getInt("attempts")), maxAttempts,batchSize);
     }
 
     private void deliver(Map<String,Object> row) {
