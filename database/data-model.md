@@ -1,6 +1,6 @@
 # WorkforceConnect relational data model
 
-Migrations: `V1__identity_tenant_employer_worker.sql`, `V2__skills_availability_and_shift_demand.sql`.
+Migrations: `V1__identity_tenant_employer_worker.sql`, `V2__skills_availability_and_shift_demand.sql`, `V3__seed_initial_retail_and_restaurant_skills.sql`, and `V4__shift_assignments_for_matching.sql`.
 
 ## Core entities
 
@@ -13,6 +13,7 @@ Migrations: `V1__identity_tenant_employer_worker.sql`, `V2__skills_availability_
 - `worker_availability_exceptions`: date-specific availability overrides.
 - `shift_demands`: employer staffing demand with location, time window, headcount, pay and lifecycle status.
 - `shift_demand_required_skills`: skills and minimum proficiency required by a demand.
+- `shift_assignments`: worker reservations/assignments with a database exclusion constraint against overlapping OFFERED, RESERVED or CONFIRMED time ranges.
 - `audit_events`: append-oriented audit event storage foundation.
 
 ## Modeling decisions
@@ -22,10 +23,12 @@ Migrations: `V1__identity_tenant_employer_worker.sql`, `V2__skills_availability_
 - Skills are initially self-declared. A self-declared skill must not satisfy a future policy that requires verified proficiency or a credential.
 - Recurring availability uses local wall-clock times plus an IANA time zone and effective dates. Do not store a recurring rule as a fixed UTC offset; daylight-saving changes require time-zone-aware evaluation.
 - Overnight recurring intervals are represented when end time is earlier than start time. Matching must expand them into concrete instants using the rule's time zone.
-- Date-specific exceptions override recurring availability for overlapping intervals. The matching service must define and test precedence, including daylight-saving gaps and overlaps.
+- Date-specific UNAVAILABLE exceptions subtract from recurring availability; AVAILABLE exceptions add intervals. If exception intervals overlap, UNAVAILABLE currently takes precedence because blocks are subtracted after additions.
+- Matching resolves daylight-saving gaps by moving the local time to the first valid time after the gap; ambiguous local times use the earlier offset. These policies require boundary-focused tests.
 - Shift demand stores absolute start/end instants and the location's IANA time zone. Validate that the time zone agrees with the selected location in the application service.
 - Shift demand is tenant-scoped and composite foreign keys ensure the employer and location belong to that same tenant.
-- This migration defines storage only. API services, availability expansion, exception precedence, publication workflows, audit writes and integration tests remain to be implemented.
+- Matching is deterministic and employer-controlled: hard skill, full-shift availability and active-assignment overlap checks precede ranking. It does not create offers or assignments.
+- `shift_assignments` uses a PostgreSQL GiST exclusion constraint to prevent concurrent active time overlaps per worker; assignment lifecycle APIs and headcount enforcement remain future work.
 - Healthcare roles will require a separate credential model, expiration/revocation checks and privacy controls before healthcare matching is enabled.
 
 ## Relationship sketch
@@ -41,5 +44,7 @@ erDiagram
   EMPLOYER_ACCOUNTS ||--o{ EMPLOYER_LOCATIONS : operates
   TENANTS ||--o{ SHIFT_DEMANDS : scopes
   SHIFT_DEMANDS ||--o{ SHIFT_DEMAND_REQUIRED_SKILLS : requires
+  SHIFT_DEMANDS ||--o{ SHIFT_ASSIGNMENTS : fills
+  WORKER_PROFILES ||--o{ SHIFT_ASSIGNMENTS : accepts
   SKILLS ||--o{ SHIFT_DEMAND_REQUIRED_SKILLS : qualifies
 ```
