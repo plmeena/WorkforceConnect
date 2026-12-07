@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.util.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.http.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -14,16 +15,16 @@ public class AttendanceController {
     private final AttendanceService service;
     public AttendanceController(AttendanceService service){this.service=service;}
 
-    public record BreakRequest(boolean unpaid) {}
-    public record ReviewRequest(boolean approve, @Size(max=1000) String note) {}
-    public record TimekeepingPolicyRequest(int weeklyOvertimeThresholdHours, BigDecimal overtimeMultiplier) {}
+    public record BreakRequest(Boolean unpaid) {}
+    public record ReviewRequest(@NotNull Boolean approve, @Size(max=1000) String note) {}
+    public record TimekeepingPolicyRequest(int weeklyOvertimeThresholdHours, @NotNull BigDecimal overtimeMultiplier) {}
 
     @PostMapping("/api/v1/workers/me/assignments/{assignmentId}/clock-in")
     public Map<String,Object> clockIn(@PathVariable UUID assignmentId,Authentication auth){return service.clockIn(auth,assignmentId);}
 
     @PostMapping("/api/v1/workers/me/attendance/{attendanceId}/breaks/start")
     public Map<String,Object> startBreak(@PathVariable UUID attendanceId,@RequestBody(required=false) BreakRequest request,Authentication auth){
-        return service.startBreak(auth,attendanceId,request==null||request.unpaid());
+        return service.startBreak(auth,attendanceId,request==null||!Boolean.FALSE.equals(request.unpaid()));
     }
 
     @PostMapping("/api/v1/workers/me/attendance/{attendanceId}/breaks/end")
