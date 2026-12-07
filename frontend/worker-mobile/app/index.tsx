@@ -10,7 +10,7 @@ const clientId = process.env.EXPO_PUBLIC_OIDC_CLIENT_ID ?? "";
 const redirectUri = AuthSession.makeRedirectUri({ scheme:"workforceconnect" });
 
 export default function WorkerHome() {
-  const discovery = AuthSession.useAutoDiscovery(issuer || null);
+  const discovery = AuthSession.useAutoDiscovery(issuer);
   const [request,response,promptAsync] = AuthSession.useAuthRequest({
     clientId, redirectUri, responseType:AuthSession.ResponseType.Code,
     scopes:["openid","profile","email"], usePKCE:true
