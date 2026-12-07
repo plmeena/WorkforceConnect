@@ -28,6 +28,18 @@ public class SkillService {
             """);
     }
 
+    public List<Map<String, Object>> getMySkills(Authentication auth) {
+        UUID userId = identity.resolveOrCreate(auth);
+        return jdbc.queryForList("""
+            SELECT s.code, s.name, s.category, ws.proficiency, ws.verification_status AS "verificationStatus"
+            FROM worker_skills ws
+            JOIN worker_profiles wp ON wp.id = ws.worker_id
+            JOIN skills s ON s.id = ws.skill_id
+            WHERE wp.user_id = ? AND wp.status = 'ACTIVE'
+            ORDER BY s.category, s.name
+            """, userId);
+    }
+
     @Transactional
     public List<Map<String, Object>> replaceMySkills(Authentication auth, List<WorkerSkillInput> skills) {
         UUID userId = identity.resolveOrCreate(auth);
