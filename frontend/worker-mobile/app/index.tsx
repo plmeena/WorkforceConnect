@@ -21,6 +21,7 @@ const issuer=process.env.EXPO_PUBLIC_OIDC_ISSUER??"";
 const clientId=process.env.EXPO_PUBLIC_OIDC_CLIENT_ID??"";
 const redirectUri=AuthSession.makeRedirectUri({scheme:"workforceconnect"});
 const deviceTimezone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
+const localToday=(()=>{const date=new Date();return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;})();
 
 export default function WorkerHome(){
   const discovery=AuthSession.useAutoDiscovery(issuer||"https://invalid.example.test");
@@ -28,7 +29,7 @@ export default function WorkerHome(){
     clientId,redirectUri,responseType:AuthSession.ResponseType.Code,
     scopes:["openid","profile","email"],usePKCE:true
   },discovery);
-  const [signedIn,setSignedIn]=useState(false);
+  const [signedIn,setSignedIn]=useState(false);\n  const [profileExists,setProfileExists]=useState(false);
   const [offers,setOffers]=useState<Offer[]>([]);
   const [skills,setSkills]=useState<Skill[]>([]);
   const [availabilityRules,setAvailabilityRules]=useState<AvailabilityRule[]>([]);
@@ -41,7 +42,7 @@ export default function WorkerHome(){
   const [weekday,setWeekday]=useState(1);
   const [startTime,setStartTime]=useState("09:00");
   const [endTime,setEndTime]=useState("17:00");
-  const [effectiveFrom,setEffectiveFrom]=useState(new Date().toISOString().slice(0,10));
+  const [effectiveFrom,setEffectiveFrom]=useState(localToday);
   const [marketplaceVisible,setMarketplaceVisible]=useState(false);
   const [message,setMessage]=useState("Sign in to manage your work profile and shift offers.");
   const [busy,setBusy]=useState(false);
