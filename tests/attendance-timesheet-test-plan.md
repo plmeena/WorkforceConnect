@@ -20,7 +20,7 @@ Automated integration tests still need to be implemented and run against Postgre
 3. Submission queues a notification outbox event and writes an audit event transactionally.
 4. Only OWNER, ADMIN or MANAGER can approve/reject; VIEWER and RECRUITER cannot.
 5. A timesheet from another tenant cannot be reviewed.
-6. Rejected timesheets can be corrected and resubmitted; previous review metadata is cleared.
+6. A worker can correct clock-in/out instants only while the timesheet is REJECTED, then resubmit; previous review metadata is cleared.
 7. Approved timesheets cannot be edited or resubmitted.
 8. Worker/assignment mismatch and cross-tenant assignment references are rejected by database constraints.
 
