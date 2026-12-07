@@ -9,7 +9,7 @@ Java 25 / Spring Boot modular monolith. All application endpoints require an OID
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/actuator/health` | Health probe |
-| GET | `/api/v1/identity/me` | Resolve authenticated platform identity |
+| GET | `/api/v1/identity/me` | Resolve authenticated platform identity |\n| GET | `/api/v1/users/me/notification-preferences` | Read notification channel preferences |\n| PUT | `/api/v1/users/me/notification-preferences` | Update email, SMS, push and in-app preferences |
 | POST | `/api/v1/tenants` | Create tenant; creator becomes OWNER |
 | POST | `/api/v1/tenants/{tenantId}/employers` | Create employer |
 | POST | `/api/v1/tenants/{tenantId}/employers/{employerId}/locations` | Create employer location |
@@ -45,7 +45,7 @@ Worker endpoints operate only on the authenticated user's worker profile. Tenant
 - V2: skills, worker skills, recurring availability, exceptions and shift demand.
 - V3: initial retail and restaurant skill taxonomy.
 - V4: worker marketplace visibility opt-in and shift assignments with database-enforced active time-overlap protection.
-- V5: offer expiry and response metadata, notification outbox and audit lookup index.\n- V6: attendance records, break intervals, timesheet review/pay calculations and tenant weekly-overtime policy.
+- V5: offer expiry and response metadata, notification outbox and audit lookup index.\n- V6: attendance records, break intervals, timesheet review/pay calculations and tenant weekly-overtime policy.\n- V7: notification preferences, delivery attempts, outbox leasing/retry metadata, webhook subscriptions, external integration registry and calendar-feed token storage.
 
 Worker skill updates are self-declared; no verification process is implemented. The matching API treats these skills as worker-declared evidence and labels candidates when skills are not verified. Availability is expanded from local wall-clock rules using each rule's IANA time zone. Overnight rules are supported; date-specific UNAVAILABLE exceptions subtract time and AVAILABLE exceptions add time. For daylight-saving transitions, nonexistent local times move forward to the first valid local time and ambiguous times use the earlier offset.
 
@@ -84,4 +84,4 @@ Flyway applies versioned migrations at startup. Do not use production data or cr
 
 ## Production hardening still required
 
-Add integration tests (especially availability interval union/subtraction, daylight-saving boundaries, concurrent acceptance and GiST overlap conflicts), notification-outbox delivery workers, jurisdiction-aware wage-and-hour rules, fine-grained permissions, rate limiting, CORS policy, secrets management, skill verification workflows and operational monitoring. V5 persists outbox events only; it does not claim notifications have been delivered. Healthcare matching remains disabled until credentialing, expiration/revocation checks and privacy controls are implemented.
+Add integration tests (especially availability interval union/subtraction, daylight-saving boundaries, concurrent acceptance and GiST overlap conflicts), SMS/push adapters, outbound webhook delivery with SSRF protection and HMAC signatures, provider-specific payroll/HRIS/calendar adapters, jurisdiction-aware wage-and-hour rules, fine-grained permissions, rate limiting, CORS policy, secrets-manager integration and operational monitoring. Never store integration credentials in the database; `secret_reference` must point to a managed secret store. V7 adds a scheduled, bounded-batch outbox dispatcher and SMTP email delivery when explicitly enabled. Delivery attempts are recorded; retry delay grows exponentially and stale processing claims can be recovered. Email is currently the only concrete delivery adapter. SMS and push preferences/schema exist, but provider adapters and device/contact enrollment are not implemented. Webhook, payroll/HRIS and calendar integration tables are configuration foundations; provider-specific OAuth/secret-manager adapters, outbound webhook execution, calendar feed endpoints and payroll write-back remain future work. Healthcare matching remains disabled until credentialing, expiration/revocation checks and privacy controls are implemented.
