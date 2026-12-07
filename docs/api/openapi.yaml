@@ -598,10 +598,6 @@ paths:
       responses:
         '200': { description: Push endpoint registered }
         '400': { description: Invalid SNS endpoint ARN }
-    delete:
-      summary: Revoke a registered push endpoint
-      responses:
-        '200': { description: Device revoked }
   /api/v1/users/me/push-devices/{deviceId}:
     delete:
       summary: Revoke one push device owned by the authenticated user
