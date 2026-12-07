@@ -47,3 +47,7 @@ ALTER TABLE webhook_delivery_attempts
     ADD COLUMN next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now();
 CREATE INDEX ix_webhook_delivery_retry ON webhook_delivery_attempts(status,next_attempt_at)
     WHERE status='FAILED';
+
+ALTER TABLE webhook_delivery_attempts DROP CONSTRAINT webhook_delivery_attempts_status_check;
+ALTER TABLE webhook_delivery_attempts ADD CONSTRAINT webhook_delivery_attempts_status_check
+    CHECK (status IN ('PROCESSING','SUCCEEDED','FAILED','SKIPPED'));
