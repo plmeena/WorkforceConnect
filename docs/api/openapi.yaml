@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: WorkforceConnect API
-  version: 0.3.0
-  description: Identity, tenant, employer, worker skills, availability and shift demand APIs.
+  version: 0.4.0
+  description: Identity, tenant, employer, worker skills, availability, shift demand and deterministic workforce matching APIs.
 servers:
   - url: http://localhost:8080
     description: Local backend
@@ -244,3 +244,50 @@ paths:
         '200': { description: Demand published as OPEN }
         '400': { description: Demand is not a future draft }
         '403': { description: Tenant role required }
+
+  /api/v1/tenants/{tenantId}/shift-demands/{demandId}/matches:
+    get:
+      summary: Evaluate and rank eligible workers for an open shift demand
+      description: Applies required-skill, full-shift availability and active-assignment overlap checks before ranking. Read-only; does not create offers or assignments. Requires an active tenant membership.
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: demandId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: query
+          name: limit
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: Ranked eligible workers and aggregate exclusion counts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  demandId: { type: string, format: uuid }
+                  status: { type: string, enum: [OPEN] }
+                  evaluatedWorkerCount: { type: integer }
+                  eligibleWorkerCount: { type: integer }
+                  returnedCandidateCount: { type: integer }
+                  candidates:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        workerId: { type: string, format: uuid }
+                        displayName: { type: string }
+                        matchScore: { type: integer, minimum: 0, maximum: 100 }
+                        reasons: { type: array, items: { type: string } }
+                  excludedCountsByReason:
+                    type: object
+                    additionalProperties: { type: integer }
+                  selectionMode: { type: string, enum: [EMPLOYER_CONTROLLED] }
+        '400': { description: Invalid limit or demand identifier }
+        '403': { description: Active tenant membership required }
+        '409': { description: Demand is not open or its start time has passed }
