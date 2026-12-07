@@ -31,7 +31,7 @@ Java 25 / Spring Boot modular monolith. All application endpoints require an OID
 | POST | `/api/v1/workers/me/attendance/{attendanceId}/breaks/start` | Start a paid or unpaid break |
 | POST | `/api/v1/workers/me/attendance/{attendanceId}/breaks/end` | End the active break |
 | POST | `/api/v1/workers/me/attendance/{attendanceId}/clock-out` | Clock out and calculate worked time |
-| POST | `/api/v1/workers/me/attendance/{attendanceId}/submit` | Submit timesheet for employer review |
+| PUT | `/api/v1/workers/me/attendance/{attendanceId}/correction` | Correct rejected clock-in/out times |\n| POST | `/api/v1/workers/me/attendance/{attendanceId}/submit` | Submit timesheet for employer review |
 | GET | `/api/v1/tenants/{tenantId}/shift-demands/{demandId}/timesheets` | Review shift attendance and timesheets |
 | POST | `/api/v1/tenants/{tenantId}/timesheets/{attendanceId}/review` | Approve or reject a submitted timesheet |
 | PUT | `/api/v1/tenants/{tenantId}/timekeeping-policy` | Configure weekly overtime threshold and multiplier |
