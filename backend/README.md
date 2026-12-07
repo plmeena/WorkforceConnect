@@ -22,6 +22,11 @@ Java 25 / Spring Boot modular monolith. All application endpoints require an OID
 | POST | `/api/v1/tenants/{tenantId}/shift-demands` | Create draft staffing demand |
 | POST | `/api/v1/tenants/{tenantId}/shift-demands/{demandId}/publish` | Publish future draft demand |
 | GET | `/api/v1/tenants/{tenantId}/shift-demands/{demandId}/matches?limit=50` | Evaluate and rank eligible workers |
+| POST | `/api/v1/tenants/{tenantId}/shift-demands/{demandId}/offers` | Create an offer for an eligible worker |
+| GET | `/api/v1/workers/me/offers` | List the authenticated worker's offers |
+| POST | `/api/v1/workers/me/offers/{offerId}/accept` | Accept an unexpired offer |
+| POST | `/api/v1/workers/me/offers/{offerId}/decline` | Decline a pending offer |
+| GET | `/api/v1/tenants/{tenantId}/shift-demands/{demandId}/staffing` | View confirmed staffing and pending offers |
 
 Worker endpoints operate only on the authenticated user's worker profile. Tenant shift-demand endpoints require an active OWNER, ADMIN, MANAGER or RECRUITER membership. Demand creation verifies that employer and location belong to the tenant and that the supplied time zone matches the location.
 
@@ -31,12 +36,13 @@ Worker endpoints operate only on the authenticated user's worker profile. Tenant
 - V2: skills, worker skills, recurring availability, exceptions and shift demand.
 - V3: initial retail and restaurant skill taxonomy.
 - V4: worker marketplace visibility opt-in and shift assignments with database-enforced active time-overlap protection.
+- V5: offer expiry and response metadata, notification outbox and audit lookup index.
 
 Worker skill updates are self-declared; no verification process is implemented. The matching API treats these skills as worker-declared evidence and labels candidates when skills are not verified. Availability is expanded from local wall-clock rules using each rule's IANA time zone. Overnight rules are supported; date-specific UNAVAILABLE exceptions subtract time and AVAILABLE exceptions add time. For daylight-saving transitions, nonexistent local times move forward to the first valid local time and ambiguous times use the earlier offset.
 
 Shift demands are created as DRAFT and can be published as OPEN if their start time is still in the future. The matching endpoint is read-only and requires an active tenant membership with OWNER, ADMIN, MANAGER or RECRUITER role. Workers are excluded from employer discovery unless they explicitly opt in using `PUT /api/v1/workers/me/marketplace-visibility` with `{"visible":true}`; the V4 default is private (`false`). It applies required skill/proficiency, full-shift availability and active-assignment overlap checks before ranking. The deterministic score is capped at 100: base 70, up to 20 for required-skill proficiency, 10 for full-shift availability and up to 10 for optional skills. It returns reason codes and aggregate exclusion counts; it never sends offers or creates assignments.
 
-V4 adds `shift_assignments` and a PostgreSQL exclusion constraint preventing overlapping OFFERED, RESERVED or CONFIRMED assignments for a worker. Assignment creation/offer workflows are not implemented yet; the table supports matching conflict checks and the next lifecycle milestone.
+V4 adds `shift_assignments` and a PostgreSQL exclusion constraint preventing overlapping OFFERED, RESERVED or CONFIRMED assignments for a worker. V5 implements employer-created offers, worker accept/decline, expiry, headcount checks and staffing summaries. Offer creation re-runs deterministic eligibility checks; employers cannot bypass skill, availability or marketplace opt-in rules. Acceptance locks the demand row before checking capacity, and the PostgreSQL exclusion constraint remains the final concurrent double-booking guard. Offer/response events are written transactionally to `notification_outbox`; no email, SMS or push delivery worker is included yet. Expired offers transition to EXPIRED when a worker lists offers or an employer creates a new offer for the demand.
 
 ## Run locally
 
@@ -63,4 +69,4 @@ Flyway applies versioned migrations at startup. Do not use production data or cr
 
 ## Production hardening still required
 
-Add integration tests (especially availability interval union/subtraction and daylight-saving boundaries), audit-event writes, fine-grained permissions, rate limiting, CORS policy, secrets management, skill verification workflows and operational monitoring. Assignment creation must use the V4 exclusion constraint and enforce demand headcount. Healthcare matching remains disabled until credentialing, expiration/revocation checks and privacy controls are implemented.
+Add integration tests (especially availability interval union/subtraction, daylight-saving boundaries, concurrent acceptance and GiST overlap conflicts), notification-outbox delivery workers, attendance and timesheets, fine-grained permissions, rate limiting, CORS policy, secrets management, skill verification workflows and operational monitoring. V5 persists outbox events only; it does not claim notifications have been delivered. Healthcare matching remains disabled until credentialing, expiration/revocation checks and privacy controls are implemented.
