@@ -80,7 +80,7 @@ cd backend
 mvn spring-boot:run
 ```
 
-Flyway applies versioned migrations at startup. Do not use production data or credentials locally.
+Flyway applies versioned migrations at startup. Do not use production data or credentials locally. The GitHub Actions backend workflow runs `mvn verify` on Java 25 with PostgreSQL 16 and executes a clean-database migration smoke test through V7.
 
 ## Production hardening still required
 
