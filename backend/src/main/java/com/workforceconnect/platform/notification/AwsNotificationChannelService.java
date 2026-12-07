@@ -51,9 +51,7 @@ public class AwsNotificationChannelService {
                 return;
             }
             for(String endpoint:endpoints) {
-                String escapedEvent=event.replace("\\\\","\\\\\\\\").replace("\\\"","\\\\\\\"");
-                String platformPayload="{\\"default\\":\\"WorkforceConnect update: "+escapedEvent+
-                    "\",\\"GCM\\":\\"{\\\\\\"notification\\\\\\":{\\\\\\"title\\\\\\":{0},\\\\\\"body\\\\\\":{1}}}\\"}";
+                String platformPayload="{\\"default\\":\\"WorkforceConnect update\\",\\"GCM\\":\\"{\\\\\\"notification\\\\\\":{\\\\\\"title\\\\\\":\\\\\\"WorkforceConnect\\\\\\",\\\\\\"body\\\\\\":\\\\\\"You have a new update\\\\\\"}}\\"}";
                 var response=sns.publish(PublishRequest.builder().targetArn(endpoint)
                     .message(platformPayload).messageStructure("json").build());
                 record(outboxId,channel,"aws-sns","SUCCEEDED",response.messageId(),null);
