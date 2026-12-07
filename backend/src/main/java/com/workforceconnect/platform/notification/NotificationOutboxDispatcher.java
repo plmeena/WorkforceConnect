@@ -42,7 +42,6 @@ public class NotificationOutboxDispatcher {
         for (Map<String,Object> row : rows) deliver(row);
     }
 
-    @Transactional
     public List<Map<String,Object>> claim() {
         return jdbc.query("""
             WITH picked AS (
