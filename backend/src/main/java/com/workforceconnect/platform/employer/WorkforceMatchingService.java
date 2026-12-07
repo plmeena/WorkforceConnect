@@ -27,7 +27,7 @@ public class WorkforceMatchingService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> findMatches(Authentication auth, UUID tenantId, UUID demandId, int limit) {
-        access.requireRole(auth, tenantId, "OWNER", "ADMIN", "MANAGER", "RECRUITER", "VIEWER");
+        access.requireRole(auth, tenantId, "OWNER", "ADMIN", "MANAGER", "RECRUITER");
         Demand demand = jdbc.query("""
             SELECT id, starts_at, ends_at, timezone, status
             FROM shift_demands WHERE id = ? AND tenant_id = ?
@@ -51,7 +51,7 @@ public class WorkforceMatchingService {
             SELECT w.id, w.given_name, w.family_name
             FROM worker_profiles w
             JOIN platform_users u ON u.id = w.user_id
-            WHERE w.status = 'ACTIVE' AND u.status = 'ACTIVE'
+            WHERE w.status = 'ACTIVE' AND u.status = 'ACTIVE' AND w.marketplace_visible = TRUE
             ORDER BY w.id
             """, (rs, row) -> new Worker(rs.getObject("id", UUID.class),
                 rs.getString("given_name"), rs.getString("family_name")));
