@@ -20,6 +20,7 @@ Java 25 / Spring Boot modular monolith. All application endpoints require an OID
 | POST | `/api/v1/workers/me/availability/exceptions` | Add date-specific availability override |
 | POST | `/api/v1/tenants/{tenantId}/shift-demands` | Create draft staffing demand |
 | POST | `/api/v1/tenants/{tenantId}/shift-demands/{demandId}/publish` | Publish future draft demand |
+| GET | `/api/v1/tenants/{tenantId}/shift-demands/{demandId}/matches?limit=50` | Evaluate and rank eligible workers |
 
 Worker endpoints operate only on the authenticated user's worker profile. Tenant shift-demand endpoints require an active OWNER, ADMIN, MANAGER or RECRUITER membership. Demand creation verifies that employer and location belong to the tenant and that the supplied time zone matches the location.
 
@@ -28,10 +29,13 @@ Worker endpoints operate only on the authenticated user's worker profile. Tenant
 - V1: identity, tenants, employers, locations and worker profiles.
 - V2: skills, worker skills, recurring availability, exceptions and shift demand.
 - V3: initial retail and restaurant skill taxonomy.
+- V4: shift assignments with database-enforced active time-overlap protection.
 
-Worker skill updates are self-declared; no verification process is implemented. Availability is stored as local wall-clock intervals and IANA time zones. Overnight intervals are supported in storage, but recurring schedule expansion, exception precedence and daylight-saving edge cases are not yet part of a matching engine.
+Worker skill updates are self-declared; no verification process is implemented. The matching API treats these skills as worker-declared evidence and labels candidates when skills are not verified. Availability is expanded from local wall-clock rules using each rule's IANA time zone. Overnight rules are supported; date-specific UNAVAILABLE exceptions subtract time and AVAILABLE exceptions add time. For daylight-saving transitions, nonexistent local times move forward to the first valid local time and ambiguous times use the earlier offset.
 
-Shift demands are created as DRAFT and can be published as OPEN if their start time is still in the future. Shift offers, assignments, attendance and matching are not yet implemented.
+Shift demands are created as DRAFT and can be published as OPEN if their start time is still in the future. The matching endpoint is read-only and requires an active tenant membership with OWNER, ADMIN, MANAGER, RECRUITER or VIEWER role. It applies required skill/proficiency, full-shift availability and active-assignment overlap checks before ranking. The deterministic score is capped at 100: base 70, up to 20 for required-skill proficiency, 10 for full-shift availability and up to 10 for optional skills. It returns reason codes and aggregate exclusion counts; it never sends offers or creates assignments.
+
+V4 adds `shift_assignments` and a PostgreSQL exclusion constraint preventing overlapping OFFERED, RESERVED or CONFIRMED assignments for a worker. Assignment creation/offer workflows are not implemented yet; the table supports matching conflict checks and the next lifecycle milestone.
 
 ## Run locally
 
@@ -58,4 +62,4 @@ Flyway applies versioned migrations at startup. Do not use production data or cr
 
 ## Production hardening still required
 
-Add integration tests, audit-event writes, fine-grained permissions, rate limiting, CORS policy, secrets management, availability conflict/overlap validation, schedule expansion with daylight-saving tests, skill verification workflows and operational monitoring. Healthcare matching remains disabled until credentialing, expiration/revocation checks and privacy controls are implemented.
+Add integration tests (especially availability interval union/subtraction and daylight-saving boundaries), audit-event writes, fine-grained permissions, rate limiting, CORS policy, secrets management, skill verification workflows and operational monitoring. Assignment creation must use the V4 exclusion constraint and enforce demand headcount. Healthcare matching remains disabled until credentialing, expiration/revocation checks and privacy controls are implemented. Healthcare matching remains disabled until credentialing, expiration/revocation checks and privacy controls are implemented.
