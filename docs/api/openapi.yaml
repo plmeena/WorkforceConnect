@@ -43,7 +43,7 @@ components:
       properties:
         givenName: { type: string, maxLength: 100 }
         familyName: { type: string, maxLength: 100 }
-        phoneE164: { type: string, pattern: '^\\+[1-9][0-9]{7,14}$' }
+        phoneE164: { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }
         homePostalCode: { type: string, maxLength: 30 }
         preferredTravelDistanceKm: { type: integer, minimum: 0, maximum: 500 }
     WorkerSkillRequest:
