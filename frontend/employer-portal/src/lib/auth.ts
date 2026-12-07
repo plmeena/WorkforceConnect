@@ -30,7 +30,6 @@ export const authOptions: NextAuthOptions = {
       if (account) {
         token.accessToken = account.access_token;
         token.accessTokenExpires = account.expires_at ? account.expires_at * 1000 : undefined;
-        token.refreshToken = account.refresh_token;
       }
       return token as JWT;
     },
