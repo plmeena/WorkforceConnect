@@ -12,7 +12,6 @@ const initialNotice: Notice = { kind: "info", text: "Connect to your WorkforceCo
 export default function Home() {
   const [mode, setMode] = useState<"employer" | "worker">("employer");
   const [token, setToken] = useState("");
-  const [apiUrl, setApiUrl] = useState("http://localhost:8080");
   const [notice, setNotice] = useState<Notice>(initialNotice);
   const [busy, setBusy] = useState(false);
   const [identity, setIdentity] = useState<Record<string, unknown> | null>(null);
@@ -63,11 +62,6 @@ export default function Home() {
 
   async function connect() {
     await run(() => api<Record<string, unknown>>("/api/v1/identity/me", token), "Connected to WorkforceConnect.", setIdentity);
-    const base = apiUrl.replace(/\/$/, "");
-    if (typeof window !== "undefined") {
-      // The API helper reads this public runtime setting; this value is shown for operator clarity.
-      window.localStorage.setItem("wc-api-base-url", base);
-    }
   }
 
   async function createTenant(event: FormEvent<HTMLFormElement>) {
@@ -94,8 +88,9 @@ export default function Home() {
 
   async function createDemand(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const data = new FormData(event.currentTarget);
-    const start = new Date(String(data.get("startsAt"))).toISOString();
-    const end = new Date(String(data.get("endsAt"))).toISOString();
+    const timezone = String(data.get("timezone"));
+    const start = localDateTimeToIso(String(data.get("startsAt")), timezone);
+    const end = localDateTimeToIso(String(data.get("endsAt")), timezone);
     await run(() => api<Record<string, unknown>>(`/api/v1/tenants/${tenantId}/shift-demands`, token, { method: "POST", body: JSON.stringify({
       employerId, locationId, roleTitle: data.get("roleTitle"), description: data.get("description"), startsAt: start, endsAt: end,
       timezone: data.get("timezone"), headcount: Number(data.get("headcount")), hourlyPayAmount: Number(data.get("hourlyPayAmount")),
@@ -270,6 +265,34 @@ export default function Home() {
       <footer><span>WorkforceConnect</span><span>Deterministic eligibility · Human-controlled decisions · Tenant-aware APIs</span></footer>
     </main>
   );
+}
+
+function localDateTimeToIso(value: string, timeZone: string): string {
+  if (!value) throw new Error("Shift start and end are required.");
+  const [datePart, timePart] = value.split("T");
+  const [year, month, day] = datePart.split("-").map(Number);
+  const [hour, minute] = timePart.split(":").map(Number);
+  const desired = Date.UTC(year, month - 1, day, hour, minute);
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+  });
+  let guess = desired;
+  for (let i = 0; i < 3; i++) {
+    const parts = Object.fromEntries(formatter.formatToParts(new Date(guess)).map(part => [part.type, part.value]));
+    const represented = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+      Number(parts.hour), Number(parts.minute), Number(parts.second));
+    const delta = desired - represented;
+    if (delta === 0) break;
+    guess += delta;
+  }
+  const result = new Date(guess);
+  const values = Object.fromEntries(formatter.formatToParts(result).map(part => [part.type, part.value]));
+  if (Number(values.year) !== year || Number(values.month) !== month || Number(values.day) !== day ||
+      Number(values.hour) !== hour || Number(values.minute) !== minute) {
+    throw new Error("That local time is invalid in the selected time zone during a daylight-saving clock change.");
+  }
+  return result.toISOString();
 }
 
 function Field(props: { label: string; name?: string; value?: string; onChange?: (value: string) => void; placeholder?: string; type?: string; defaultValue?: string; required?: boolean; pattern?: string; step?: string }) {
