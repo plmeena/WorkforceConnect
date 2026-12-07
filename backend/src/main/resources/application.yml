@@ -38,6 +38,7 @@ management:
 workforceconnect:
   security:
     oidc-issuer-uri: ${OIDC_ISSUER_URI:}
+    oidc-audience: ${OIDC_AUDIENCE:api://default}
     allowed-origins: ${CORS_ALLOWED_ORIGINS:}
   notifications:
     enabled: ${NOTIFICATIONS_ENABLED:false}
