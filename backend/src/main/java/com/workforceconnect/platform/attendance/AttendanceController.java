@@ -1,6 +1,7 @@
 package com.workforceconnect.platform.attendance;
 
 import java.time.LocalDate;
+import java.time.Instant;
 import java.math.BigDecimal;
 import java.util.*;
 import jakarta.validation.Valid;
@@ -18,6 +19,7 @@ public class AttendanceController {
     public record BreakRequest(Boolean unpaid) {}
     public record ReviewRequest(@NotNull Boolean approve, @Size(max=1000) String note) {}
     public record TimekeepingPolicyRequest(int weeklyOvertimeThresholdHours, @NotNull BigDecimal overtimeMultiplier) {}
+    public record CorrectionRequest(@NotNull Instant clockedInAt, @NotNull Instant clockedOutAt) {}
 
     @PostMapping("/api/v1/workers/me/assignments/{assignmentId}/clock-in")
     public Map<String,Object> clockIn(@PathVariable UUID assignmentId,Authentication auth){return service.clockIn(auth,assignmentId);}
@@ -32,6 +34,11 @@ public class AttendanceController {
 
     @PostMapping("/api/v1/workers/me/attendance/{attendanceId}/clock-out")
     public Map<String,Object> clockOut(@PathVariable UUID attendanceId,Authentication auth){return service.clockOut(auth,attendanceId);}
+
+    @PutMapping("/api/v1/workers/me/attendance/{attendanceId}/correction")
+    public Map<String,Object> correct(@PathVariable UUID attendanceId,@Valid @RequestBody CorrectionRequest request,Authentication auth){
+        return service.correctRejectedTimesheet(auth,attendanceId,request.clockedInAt(),request.clockedOutAt());
+    }
 
     @PostMapping("/api/v1/workers/me/attendance/{attendanceId}/submit")
     public Map<String,Object> submit(@PathVariable UUID attendanceId,Authentication auth){return service.submitTimesheet(auth,attendanceId);}
