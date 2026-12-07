@@ -72,6 +72,7 @@ public class WorkforceMatchingService {
             int proficiencyTotal = 0;
             int proficiencyCount = 0;
             int optionalBonus = 0;
+            boolean hasUnverifiedRelevantSkill = false;
             for (Requirement requirement : requirements) {
                 WorkerSkill actual = byCode.get(requirement.code());
                 boolean meets = actual != null &&
@@ -82,9 +83,11 @@ public class WorkforceMatchingService {
                     reasons.add(actual == null ? "MISSING_REQUIRED_SKILL:" + requirement.code()
                         : "INSUFFICIENT_PROFICIENCY:" + requirement.code());
                 } else if (meets && requirement.required()) {
+                    if (!"VERIFIED".equals(actual.verificationStatus())) hasUnverifiedRelevantSkill = true;
                     proficiencyTotal += PROFICIENCY.getOrDefault(actual.proficiency(), 0);
                     proficiencyCount++;
                 } else if (meets) {
+                    if (!"VERIFIED".equals(actual.verificationStatus())) hasUnverifiedRelevantSkill = true;
                     optionalBonus += 2;
                 }
             }
@@ -109,7 +112,7 @@ public class WorkforceMatchingService {
             explanation.add("AVAILABLE_FOR_FULL_SHIFT");
             if (proficiencyCount > 0) explanation.add("MEETS_REQUIRED_SKILL_PROFICIENCY");
             if (optionalBonus > 0) explanation.add("ADDITIONAL_PREFERRED_SKILLS");
-            if (skills.stream().anyMatch(s -> !"VERIFIED".equals(s.verificationStatus())))
+            if (hasUnverifiedRelevantSkill)
                 explanation.add("SOME_SKILLS_ARE_SELF_DECLARED_OR_UNVERIFIED");
 
             Map<String, Object> candidate = new LinkedHashMap<>();
