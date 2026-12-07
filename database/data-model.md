@@ -7,7 +7,7 @@ Migrations: `V1__identity_tenant_employer_worker.sql`, `V2__skills_availability_
 - `platform_users`: external OIDC identity mapping, keyed by issuer + subject.
 - `tenants` and `tenant_memberships`: organization isolation and membership/roles.
 - `employer_accounts` and `employer_locations`: employer organizations and physical work locations.
-- `worker_profiles`: platform-wide worker identity/profile.
+- `worker_profiles`: platform-wide worker identity/profile; `marketplace_visible` is an explicit worker opt-in and defaults to false.
 - `skills`: shared skill taxonomy; `worker_skills` records worker-declared or verified proficiency.
 - `worker_availability_rules`: recurring weekly wall-clock availability, effective dates and IANA time zone.
 - `worker_availability_exceptions`: date-specific availability overrides.
@@ -27,6 +27,7 @@ Migrations: `V1__identity_tenant_employer_worker.sql`, `V2__skills_availability_
 - Matching resolves daylight-saving gaps by moving the local time to the first valid time after the gap; ambiguous local times use the earlier offset. These policies require boundary-focused tests.
 - Shift demand stores absolute start/end instants and the location's IANA time zone. Validate that the time zone agrees with the selected location in the application service.
 - Shift demand is tenant-scoped and composite foreign keys ensure the employer and location belong to that same tenant.
+- Workers are not discoverable by employers until they explicitly opt in; marketplace visibility defaults to false.
 - Matching is deterministic and employer-controlled: hard skill, full-shift availability and active-assignment overlap checks precede ranking. It does not create offers or assignments.
 - `shift_assignments` uses a PostgreSQL GiST exclusion constraint to prevent concurrent active time overlaps per worker; assignment lifecycle APIs and headcount enforcement remain future work.
 - Healthcare roles will require a separate credential model, expiration/revocation checks and privacy controls before healthcare matching is enabled.
