@@ -1,6 +1,7 @@
 package com.workforceconnect.platform.attendance;
 
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
@@ -15,6 +16,7 @@ public class AttendanceController {
 
     public record BreakRequest(boolean unpaid) {}
     public record ReviewRequest(boolean approve, @Size(max=1000) String note) {}
+    public record TimekeepingPolicyRequest(int weeklyOvertimeThresholdHours, BigDecimal overtimeMultiplier) {}
 
     @PostMapping("/api/v1/workers/me/assignments/{assignmentId}/clock-in")
     public Map<String,Object> clockIn(@PathVariable UUID assignmentId,Authentication auth){return service.clockIn(auth,assignmentId);}
@@ -32,6 +34,11 @@ public class AttendanceController {
 
     @PostMapping("/api/v1/workers/me/attendance/{attendanceId}/submit")
     public Map<String,Object> submit(@PathVariable UUID attendanceId,Authentication auth){return service.submitTimesheet(auth,attendanceId);}
+
+    @PutMapping("/api/v1/tenants/{tenantId}/timekeeping-policy")
+    public Map<String,Object> updatePolicy(@PathVariable UUID tenantId,@RequestBody TimekeepingPolicyRequest request,Authentication auth){
+        return service.updatePolicy(auth,tenantId,request.weeklyOvertimeThresholdHours(),request.overtimeMultiplier());
+    }
 
     @GetMapping("/api/v1/tenants/{tenantId}/shift-demands/{demandId}/timesheets")
     public List<Map<String,Object>> timesheets(@PathVariable UUID tenantId,@PathVariable UUID demandId,Authentication auth){
