@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.transaction.annotation.Transactional;
 import software.amazon.awssdk.services.sns.SnsClient;
 import software.amazon.awssdk.services.sns.model.PublishRequest;
 
@@ -30,10 +31,11 @@ public class PhoneVerificationController {
     public record VerifyRequest(String code){}
 
     @PostMapping
+    @Transactional
     public Map<String,Object> request(Authentication auth) throws Exception {
         UUID user=identity.resolveOrCreate(auth);
         UUID worker=jdbc.query("""
-            SELECT id FROM worker_profiles WHERE user_id=? AND status='ACTIVE'
+            SELECT id FROM worker_profiles WHERE user_id=? AND status='ACTIVE' FOR UPDATE
             """,rs->rs.next()?rs.getObject(1,UUID.class):null,user);
         if(worker==null)throw new IllegalStateException("An active worker profile is required");
         String phone=jdbc.query("SELECT phone_e164 FROM worker_profiles WHERE id=?",rs->rs.next()?rs.getString(1):null,worker);
@@ -62,6 +64,7 @@ public class PhoneVerificationController {
     }
 
     @PostMapping("/confirm")
+    @Transactional(noRollbackFor=IllegalArgumentException.class)
     public Map<String,Object> confirm(Authentication auth,@RequestBody VerifyRequest request) throws Exception {
         UUID user=identity.resolveOrCreate(auth);
         UUID worker=jdbc.query("""
