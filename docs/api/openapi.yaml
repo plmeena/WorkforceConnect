@@ -609,6 +609,201 @@ paths:
       responses:
         '200': { description: Device revoked }
         '403': { description: Device is not owned by caller }
+
+  /api/v1/workers/me/phone-verification:
+    post:
+      summary: Send a one-time SMS code to the worker's saved E.164 phone number
+      description: Requires AWS SNS and PHONE_VERIFICATION_PEPPER. Requests are throttled to one per minute; codes expire after ten minutes.
+      responses:
+        '200': { description: Verification code sent; destination is masked }
+        '429': { description: Request rate limit reached }
+  /api/v1/workers/me/phone-verification/confirm:
+    post:
+      summary: Verify the worker's phone number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, pattern: '^[0-9]{6}
+    post:
+      summary: Create or rotate the worker's private ICS calendar feed token
+      responses:
+        '200': { description: Private calendar feed URL returned once }
+    delete:
+      summary: Revoke the worker's active ICS calendar feed token
+      responses:
+        '200': { description: Token revoked }
+  /api/v1/calendar/{token}:
+    get:
+      security: []
+      summary: Read a private token-authenticated ICS calendar feed
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: ICS calendar containing the worker's confirmed shifts
+          content:
+            text/calendar:
+              schema: { type: string }
+        '404': { description: Invalid or revoked feed token }
+  /api/v1/tenants/{tenantId}/webhooks:
+    get:
+      summary: List tenant webhook subscriptions
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Tenant webhook subscriptions }
+    post:
+      summary: Create a signed webhook subscription
+      description: OWNER/ADMIN only. Destination host must be explicitly allowlisted and resolve to public IP addresses. Secret reference must be an AWS Secrets Manager ARN.
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetUrl, secretReference, eventTypes]
+              properties:
+                targetUrl: { type: string, format: uri }
+                secretReference: { type: string }
+                eventTypes:
+                  type: array
+                  items: { type: string, enum: [SHIFT_OFFERED, SHIFT_ACCEPTED, SHIFT_DECLINED, TIMESHEET_SUBMITTED, TIMESHEET_REJECTED, TIMESHEET_APPROVED] }
+      responses:
+        '200': { description: Webhook subscription created }
+        '400': { description: Invalid destination, secret reference or event type }
+        '403': { description: OWNER or ADMIN role required }
+  /api/v1/tenants/{tenantId}/webhooks/{subscriptionId}:
+    delete:
+      summary: Revoke a tenant webhook subscription
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: subscriptionId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Webhook revoked }
+  /api/v1/tenants/{tenantId}/integrations:
+    get:
+      summary: List tenant external integration configurations
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Configured integrations }
+    post:
+      summary: Configure a supported integration adapter
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [integrationType, providerCode]
+              properties:
+                integrationType: { type: string, enum: [PAYROLL, HRIS, CALENDAR] }
+                providerCode: { type: string, enum: [CSV_HANDOFF, GENERIC_HRIS, ICS_FEED] }
+                secretReference: { type: string }
+      responses:
+        '200': { description: Integration configured }
+        '403': { description: OWNER or ADMIN role required }
+  /api/v1/tenants/{tenantId}/integrations/{integrationId}:
+    delete:
+      summary: Disconnect a tenant integration
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: integrationId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Integration disconnected }
+  /api/v1/tenants/{tenantId}/integrations/{integrationId}/payroll-exports:
+    post:
+      summary: Create an idempotent CSV payroll handoff for an active CSV_HANDOFF integration
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: integrationId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, maxLength: 200 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from, to]
+              properties:
+                from: { type: string, format: date }
+                to: { type: string, format: date }
+      responses:
+        '200':
+          description: CSV export with integration job and SHA-256 response headers
+          content:
+            text/csv:
+              schema: { type: string }
+        '403': { description: OWNER or ADMIN role required }
+        '409': { description: Integration inactive or unsupported }
+
+  /api/v1/workers/me/marketplace-visibility:
+    put:
+      summary: Set whether the authenticated worker is discoverable by employers
+      description: Worker-controlled opt-in. New profiles default to private and are excluded from matching until visible is true.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [visible]
+              properties:
+                visible: { type: boolean }
+      responses:
+        '200': { description: Marketplace visibility updated }
+        '409': { description: An active worker profile must exist }
+ }
+      responses:
+        '200': { description: Phone number verified }
+        '400': { description: Invalid verification code }
+        '429': { description: Challenge attempt limit reached }
+
   /api/v1/workers/me/calendar-feed:
     post:
       summary: Create or rotate the worker's private ICS calendar feed token
