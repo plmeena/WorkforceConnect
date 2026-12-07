@@ -27,10 +27,13 @@ Java 25 / Spring Boot modular monolith. API endpoints require an OIDC JWT, excep
 | POST | `/api/v1/tenants` | Create tenant; creator becomes OWNER |
 | POST | `/api/v1/tenants/{tenantId}/employers` | Create employer |
 | POST | `/api/v1/tenants/{tenantId}/employers/{employerId}/locations` | Create employer location |
+| GET | `/api/v1/workers/me` | Read own worker profile and marketplace visibility |
 | PUT | `/api/v1/workers/me` | Create or update own worker profile |
 | GET | `/api/v1/skills` | List active seeded skills |
+| GET | `/api/v1/workers/me/skills` | Read own saved skills and verification status |
 | PUT | `/api/v1/workers/me/skills` | Replace worker's self-declared skills |
 | PUT | `/api/v1/workers/me/marketplace-visibility` | Opt in or out of employer discovery |
+| GET | `/api/v1/workers/me/availability/rules` | Read own recurring weekly availability rules |
 | POST | `/api/v1/workers/me/availability/rules` | Add recurring weekly availability |
 | POST | `/api/v1/workers/me/availability/exceptions` | Add date-specific availability override |
 | POST | `/api/v1/tenants/{tenantId}/shift-demands` | Create draft staffing demand |
