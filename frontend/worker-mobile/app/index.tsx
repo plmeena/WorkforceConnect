@@ -131,6 +131,7 @@ export default function WorkerHome(){
     await api("/api/v1/workers/me/availability/rules",{method:"POST",body:JSON.stringify({
       isoWeekday:weekday,startTime,endTime,timezone:deviceTimezone,effectiveFrom
     })});
+    await loadAvailability();
   }
   async function toggleMarketplace(value:boolean){
     setMarketplaceVisible(value);
