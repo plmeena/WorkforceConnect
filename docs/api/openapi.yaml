@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: WorkforceConnect API
-  version: 0.6.0
+  version: 0.7.0
   description: Identity, tenant, employer, worker skills, availability, worker marketplace visibility, shift demand, deterministic workforce matching, shift offers, attendance, timesheets and payroll export APIs.
 servers:
   - url: http://localhost:8080
@@ -580,6 +580,192 @@ paths:
       responses:
         '200': { description: Preferences saved }
         '400': { description: Invalid time zone }
+
+
+  /api/v1/users/me/push-devices:
+    post:
+      summary: Register an AWS SNS mobile push endpoint for the authenticated user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpointArn]
+              properties:
+                endpointArn: { type: string }
+                deviceLabel: { type: string, maxLength: 120 }
+      responses:
+        '200': { description: Push endpoint registered }
+        '400': { description: Invalid SNS endpoint ARN }
+    delete:
+      summary: Revoke a registered push endpoint
+      responses:
+        '200': { description: Device revoked }
+  /api/v1/users/me/push-devices/{deviceId}:
+    delete:
+      summary: Revoke one push device owned by the authenticated user
+      parameters:
+        - in: path
+          name: deviceId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Device revoked }
+        '403': { description: Device is not owned by caller }
+  /api/v1/workers/me/calendar-feed:
+    post:
+      summary: Create or rotate the worker's private ICS calendar feed token
+      responses:
+        '200': { description: Private calendar feed URL returned once }
+    delete:
+      summary: Revoke the worker's active ICS calendar feed token
+      responses:
+        '200': { description: Token revoked }
+  /api/v1/calendar/{token}:
+    get:
+      security: []
+      summary: Read a private token-authenticated ICS calendar feed
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: ICS calendar containing the worker's confirmed shifts
+          content:
+            text/calendar:
+              schema: { type: string }
+        '404': { description: Invalid or revoked feed token }
+  /api/v1/tenants/{tenantId}/webhooks:
+    get:
+      summary: List tenant webhook subscriptions
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Tenant webhook subscriptions }
+    post:
+      summary: Create a signed webhook subscription
+      description: OWNER/ADMIN only. Destination host must be explicitly allowlisted and resolve to public IP addresses. Secret reference must be an AWS Secrets Manager ARN.
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetUrl, secretReference, eventTypes]
+              properties:
+                targetUrl: { type: string, format: uri }
+                secretReference: { type: string }
+                eventTypes:
+                  type: array
+                  items: { type: string, enum: [SHIFT_OFFERED, SHIFT_ACCEPTED, SHIFT_DECLINED, TIMESHEET_SUBMITTED, TIMESHEET_REJECTED, TIMESHEET_APPROVED] }
+      responses:
+        '200': { description: Webhook subscription created }
+        '400': { description: Invalid destination, secret reference or event type }
+        '403': { description: OWNER or ADMIN role required }
+  /api/v1/tenants/{tenantId}/webhooks/{subscriptionId}:
+    delete:
+      summary: Revoke a tenant webhook subscription
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: subscriptionId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Webhook revoked }
+  /api/v1/tenants/{tenantId}/integrations:
+    get:
+      summary: List tenant external integration configurations
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Configured integrations }
+    post:
+      summary: Configure a supported integration adapter
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [integrationType, providerCode]
+              properties:
+                integrationType: { type: string, enum: [PAYROLL, HRIS, CALENDAR] }
+                providerCode: { type: string, enum: [CSV_HANDOFF, GENERIC_HRIS, ICS_FEED] }
+                secretReference: { type: string }
+      responses:
+        '200': { description: Integration configured }
+        '403': { description: OWNER or ADMIN role required }
+  /api/v1/tenants/{tenantId}/integrations/{integrationId}:
+    delete:
+      summary: Disconnect a tenant integration
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: integrationId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Integration disconnected }
+  /api/v1/tenants/{tenantId}/integrations/{integrationId}/payroll-exports:
+    post:
+      summary: Create an idempotent CSV payroll handoff for an active CSV_HANDOFF integration
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: integrationId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, maxLength: 200 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from, to]
+              properties:
+                from: { type: string, format: date }
+                to: { type: string, format: date }
+      responses:
+        '200':
+          description: CSV export with integration job and SHA-256 response headers
+          content:
+            text/csv:
+              schema: { type: string }
+        '403': { description: OWNER or ADMIN role required }
+        '409': { description: Integration inactive or unsupported }
 
   /api/v1/workers/me/marketplace-visibility:
     put:
