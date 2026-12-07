@@ -45,3 +45,10 @@ workforceconnect:
     poll-interval-ms: ${NOTIFICATION_POLL_INTERVAL_MS:5000}
     batch-size: ${NOTIFICATION_BATCH_SIZE:25}
     max-attempts: ${NOTIFICATION_MAX_ATTEMPTS:8}
+
+  aws:
+    enabled: ${AWS_INTEGRATIONS_ENABLED:false}
+  webhooks:
+    enabled: ${WEBHOOKS_ENABLED:false}
+    batch-size: ${WEBHOOK_BATCH_SIZE:20}
+    poll-interval-ms: ${WEBHOOK_POLL_INTERVAL_MS:10000}
