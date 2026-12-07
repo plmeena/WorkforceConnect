@@ -15,6 +15,14 @@ spring:
     locations: classpath:db/migration
   jackson:
     default-property-inclusion: non_null
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:false}
 management:
   endpoints:
     web:
@@ -27,18 +35,6 @@ management:
   info:
     env:
       enabled: false
-workforceconnect:
-  security:
-    oidc-issuer-uri: ${OIDC_ISSUER_URI:}
-
-  mail:
-    host: ${SMTP_HOST:localhost}
-    port: ${SMTP_PORT:1025}
-    username: ${SMTP_USERNAME:}
-    password: ${SMTP_PASSWORD:}
-    properties:
-      mail.smtp.auth: ${SMTP_AUTH:false}
-      mail.smtp.starttls.enable: ${SMTP_STARTTLS:false}
 workforceconnect:
   security:
     oidc-issuer-uri: ${OIDC_ISSUER_URI:}
