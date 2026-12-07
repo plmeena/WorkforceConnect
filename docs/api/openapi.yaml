@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: WorkforceConnect API
-  version: 0.5.0
-  description: Identity, tenant, employer, worker skills, availability, worker marketplace visibility, shift demand, deterministic workforce matching, shift offers and assignment lifecycle APIs.
+  version: 0.6.0
+  description: Identity, tenant, employer, worker skills, availability, worker marketplace visibility, shift demand, deterministic workforce matching, shift offers, attendance, timesheets and payroll export APIs.
 servers:
   - url: http://localhost:8080
     description: Local backend
@@ -381,6 +381,159 @@ paths:
       responses:
         '200': { description: Headcount, confirmed count, open slots and pending offers }
         '403': { description: Active tenant membership required }
+
+
+  /api/v1/workers/me/assignments/{assignmentId}/clock-in:
+    post:
+      summary: Clock in to a confirmed assignment
+      description: Worker must own the assignment. Clock-in is allowed from two hours before scheduled start until scheduled end.
+      parameters:
+        - in: path
+          name: assignmentId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Attendance record created }
+        '403': { description: Assignment does not belong to the worker }
+        '409': { description: Assignment is not confirmed or clock-in window is invalid }
+  /api/v1/workers/me/attendance/{attendanceId}/breaks/start:
+    post:
+      summary: Start a paid or unpaid break
+      parameters:
+        - in: path
+          name: attendanceId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                unpaid: { type: boolean, default: true }
+      responses:
+        '200': { description: Break started }
+        '409': { description: Attendance is not clocked in or a break is already active }
+  /api/v1/workers/me/attendance/{attendanceId}/breaks/end:
+    post:
+      summary: End the active break
+      parameters:
+        - in: path
+          name: attendanceId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Break ended and worker returned to clocked-in state }
+        '409': { description: No active break exists }
+  /api/v1/workers/me/attendance/{attendanceId}/clock-out:
+    post:
+      summary: Clock out and calculate worked minutes
+      parameters:
+        - in: path
+          name: attendanceId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Clock-out saved; unpaid break minutes are deducted }
+        '409': { description: Worker is not clocked in or has an active break }
+  /api/v1/workers/me/attendance/{attendanceId}/submit:
+    post:
+      summary: Submit clocked-out timesheet for employer review
+      parameters:
+        - in: path
+          name: attendanceId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Timesheet submitted; notification event queued }
+        '409': { description: Timesheet is not clocked out or rejected }
+  /api/v1/tenants/{tenantId}/shift-demands/{demandId}/timesheets:
+    get:
+      summary: List attendance and timesheets for a shift demand
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: demandId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Attendance, worked time, break totals and review status }
+        '403': { description: Employer tenant role required }
+  /api/v1/tenants/{tenantId}/timesheets/{attendanceId}/review:
+    post:
+      summary: Approve or reject a submitted timesheet
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: attendanceId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approve]
+              properties:
+                approve: { type: boolean }
+                note: { type: string, maxLength: 1000 }
+      responses:
+        '200': { description: Timesheet approved with regular/overtime totals or returned as rejected }
+        '403': { description: OWNER, ADMIN or MANAGER role required }
+        '409': { description: Timesheet is not awaiting review }
+  /api/v1/tenants/{tenantId}/timekeeping-policy:
+    put:
+      summary: Configure tenant weekly overtime calculation
+      description: OWNER or ADMIN only. Applies to future approvals; default is 40 hours weekly at 1.5x.
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [weeklyOvertimeThresholdHours, overtimeMultiplier]
+              properties:
+                weeklyOvertimeThresholdHours: { type: integer, minimum: 1, maximum: 168 }
+                overtimeMultiplier: { type: number, minimum: 1, maximum: 5 }
+      responses:
+        '200': { description: Tenant timekeeping policy updated }
+        '403': { description: OWNER or ADMIN role required }
+  /api/v1/tenants/{tenantId}/payroll/export:
+    get:
+      summary: Export approved timesheets as CSV
+      description: OWNER or ADMIN only. Date range is inclusive and limited to three months. This is a payroll handoff, not payroll execution.
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: query
+          name: from
+          required: true
+          schema: { type: string, format: date }
+        - in: query
+          name: to
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: CSV containing approved timesheets
+          content:
+            text/csv:
+              schema: { type: string }
 
   /api/v1/workers/me/marketplace-visibility:
     put:
