@@ -22,7 +22,7 @@ public class EmployerService {
     @Transactional
     public Map<String, Object> createEmployer(Authentication auth, UUID tenantId, String legalName,
                                                String displayName, String businessType) {
-        access.requireActiveMember(auth, tenantId);
+        access.requireRole(auth, tenantId, "OWNER", "ADMIN", "MANAGER");
         UUID id = jdbc.queryForObject("""
             INSERT INTO employer_accounts(tenant_id, legal_name, display_name, business_type)
             VALUES (?, ?, ?, ?) RETURNING id
@@ -34,7 +34,7 @@ public class EmployerService {
     @Transactional
     public Map<String, Object> createLocation(Authentication auth, UUID tenantId, UUID employerId,
             String name, String countryCode, String timezone, String city, String region, String postalCode) {
-        access.requireActiveMember(auth, tenantId);
+        access.requireRole(auth, tenantId, "OWNER", "ADMIN", "MANAGER");
         Integer owned = jdbc.queryForObject("""
             SELECT count(*) FROM employer_accounts WHERE id = ? AND tenant_id = ?
             """, Integer.class, employerId, tenantId);
