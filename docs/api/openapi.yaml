@@ -1,35 +1,121 @@
 openapi: 3.1.0
 info:
   title: WorkforceConnect API
-  version: 0.1.0
-  description: Initial contract scaffold; endpoints will be added with implemented capabilities.
+  version: 0.2.0
+  description: Initial identity, tenant, employer and worker profile APIs.
 servers:
-  - url: https://api.workforceconnect.example.com/v1
-    description: Placeholder hostname; not provisioned
-  - url: http://localhost:8080/v1
-    description: Local development
-tags:
-  - name: Health
-  - name: Employers
-  - name: Workers
-  - name: Availability
-  - name: Demand
-  - name: Shifts
+  - url: http://localhost:8080
+    description: Local backend
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    CreateTenantRequest:
+      type: object
+      required: [name, slug]
+      properties:
+        name: { type: string, maxLength: 200 }
+        slug: { type: string, maxLength: 100, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' }
+    CreateEmployerRequest:
+      type: object
+      required: [legalName, displayName, businessType]
+      properties:
+        legalName: { type: string, maxLength: 250 }
+        displayName: { type: string, maxLength: 200 }
+        businessType:
+          type: string
+          enum: [COMPANY, FRANCHISE, SOLE_PROPRIETOR, NONPROFIT, OTHER]
+    CreateLocationRequest:
+      type: object
+      required: [name, countryCode, timezone]
+      properties:
+        name: { type: string, maxLength: 200 }
+        countryCode: { type: string, pattern: '^[A-Z]{2}$' }
+        timezone: { type: string, maxLength: 80, description: IANA time-zone identifier }
+        city: { type: string, maxLength: 120 }
+        region: { type: string, maxLength: 120 }
+        postalCode: { type: string, maxLength: 30 }
+    WorkerProfileRequest:
+      type: object
+      properties:
+        givenName: { type: string, maxLength: 100 }
+        familyName: { type: string, maxLength: 100 }
+        phoneE164: { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }
+        homePostalCode: { type: string, maxLength: 30 }
+        preferredTravelDistanceKm: { type: integer, minimum: 0, maximum: 500 }
 paths:
-  /health:
+  /actuator/health:
     get:
-      tags: [Health]
-      summary: Service health check
-      operationId: getHealth
+      security: []
+      summary: Health check
       responses:
-        '200':
-          description: Service is healthy
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [status]
-                properties:
-                  status:
-                    type: string
-                    enum: [UP]
+        '200': { description: Service health }
+  /api/v1/identity/me:
+    get:
+      summary: Resolve current authenticated identity
+      responses:
+        '200': { description: Authenticated platform user }
+        '401': { description: Missing or invalid bearer token }
+  /api/v1/tenants:
+    post:
+      summary: Create a tenant and assign the caller as owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTenantRequest' }
+      responses:
+        '201': { description: Tenant created }
+        '400': { description: Invalid request }
+        '409': { description: Tenant slug already exists }
+  /api/v1/tenants/{tenantId}/employers:
+    post:
+      summary: Create an employer account within a tenant
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateEmployerRequest' }
+      responses:
+        '201': { description: Employer created }
+        '403': { description: Active tenant membership required }
+  /api/v1/tenants/{tenantId}/employers/{employerId}/locations:
+    post:
+      summary: Create an employer location
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: employerId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateLocationRequest' }
+      responses:
+        '201': { description: Location created }
+        '403': { description: Active tenant membership required }
+  /api/v1/workers/me:
+    put:
+      summary: Create or update the authenticated worker's profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkerProfileRequest' }
+      responses:
+        '200': { description: Worker profile saved }
