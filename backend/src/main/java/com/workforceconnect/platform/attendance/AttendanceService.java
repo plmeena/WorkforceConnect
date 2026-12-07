@@ -179,6 +179,28 @@ public class AttendanceService {
             "currencyCode", record.get("currencyCode") == null ? "" : record.get("currencyCode"));
     }
 
+    @Transactional
+    public Map<String,Object> updatePolicy(Authentication auth, UUID tenantId, int weeklyThresholdHours, BigDecimal multiplier) {
+        UUID reviewer = access.requireRole(auth, tenantId, "OWNER", "ADMIN");
+        if (weeklyThresholdHours < 1 || weeklyThresholdHours > 168)
+            throw new IllegalArgumentException("Weekly overtime threshold must be between 1 and 168 hours");
+        if (multiplier == null || multiplier.compareTo(BigDecimal.ONE) < 0
+                || multiplier.compareTo(new BigDecimal("5.00")) > 0)
+            throw new IllegalArgumentException("Overtime multiplier must be between 1.00 and 5.00");
+        int thresholdMinutes = weeklyThresholdHours * 60;
+        jdbc.update("""
+            INSERT INTO tenant_timekeeping_policies(tenant_id, weekly_overtime_threshold_minutes, overtime_multiplier, updated_by, updated_at)
+            VALUES (?, ?, ?, ?, now())
+            ON CONFLICT (tenant_id) DO UPDATE SET
+                weekly_overtime_threshold_minutes=EXCLUDED.weekly_overtime_threshold_minutes,
+                overtime_multiplier=EXCLUDED.overtime_multiplier,
+                updated_by=EXCLUDED.updated_by, updated_at=now()
+            """, tenantId, thresholdMinutes, multiplier, reviewer);
+        audit(tenantId, reviewer, "TIMEKEEPING_POLICY_UPDATED", tenantId);
+        return Map.of("tenantId", tenantId, "weeklyOvertimeThresholdHours", weeklyThresholdHours,
+            "overtimeMultiplier", multiplier);
+    }
+
     @Transactional(readOnly = true)
     public List<Map<String,Object>> listTimesheets(Authentication auth, UUID tenantId, UUID demandId) {
         access.requireRole(auth, tenantId, "OWNER", "ADMIN", "MANAGER", "VIEWER");
@@ -239,7 +261,7 @@ public class AttendanceService {
             FROM shift_assignments sa JOIN worker_profiles wp ON wp.id=sa.worker_id
             WHERE sa.id=? AND wp.user_id=? FOR UPDATE OF sa
             """,rs->rs.next()?Map.of("tenantId",rs.getObject("tenant_id",UUID.class),"workerId",rs.getObject("worker_id",UUID.class),
-                "status",rs.getString("status"),"startsAt",rs.getTimestamp("starts_at").toInstant(),"endsAt",rs.getTimestamp("ends_at").toInstant()):null,
+                "assignmentId",rs.getObject("id",UUID.class),"status",rs.getString("status"),"startsAt",rs.getTimestamp("starts_at").toInstant(),"endsAt",rs.getTimestamp("ends_at").toInstant()):null,
             assignmentId,userId);
         if(a==null)throw new IllegalArgumentException("Confirmed assignment not found");
         return a;
