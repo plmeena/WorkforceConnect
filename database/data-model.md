@@ -1,6 +1,6 @@
 # WorkforceConnect relational data model
 
-Migrations: `V1__identity_tenant_employer_worker.sql`, `V2__skills_availability_and_shift_demand.sql`, `V3__seed_initial_retail_and_restaurant_skills.sql`, `V4__shift_assignments_for_matching.sql`, and `V5__shift_offer_lifecycle_and_notification_outbox.sql`, and `V6__attendance_timesheets_and_overtime.sql`.
+Migrations: `V1__identity_tenant_employer_worker.sql`, `V2__skills_availability_and_shift_demand.sql`, `V3__seed_initial_retail_and_restaurant_skills.sql`, `V4__shift_assignments_for_matching.sql`, `V5__shift_offer_lifecycle_and_notification_outbox.sql`, and `V6__attendance_timesheets_and_overtime.sql`.
 
 ## Core entities
 
