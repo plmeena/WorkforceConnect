@@ -51,25 +51,25 @@ public class NotificationOutboxDispatcher {
                 AND attempts < ?
               ORDER BY available_at, created_at
               FOR UPDATE SKIP LOCKED LIMIT ?
+            ), claimed AS (
+              UPDATE notification_outbox o
+              SET status='PROCESSING', locked_at=now(), attempts=o.attempts+1, updated_at=now()
+              FROM picked WHERE o.id=picked.id
+              RETURNING o.*
             )
-            UPDATE notification_outbox o
-            SET status='PROCESSING', locked_at=now(), attempts=attempts+1, updated_at=now()
-            FROM picked WHERE o.id=picked.id
-            RETURNING o.id,o.tenant_id,o.recipient_user_id,o.event_type,o.aggregate_type,
-                      o.aggregate_id,o.payload::text AS payload,
-                      CASE WHEN COALESCE(p.email_enabled,TRUE) THEN 'EMAIL'
-                           WHEN COALESCE(p.sms_enabled,FALSE) AND w.phone_verified_at IS NOT NULL THEN 'SMS'
-                           WHEN COALESCE(p.push_enabled,FALSE) AND EXISTS
-                             (SELECT 1 FROM push_device_endpoints pd WHERE pd.user_id=o.recipient_user_id AND pd.status='ACTIVE')
-                           THEN 'PUSH' ELSE 'IN_APP' END AS delivery_channel,o.attempts
-            FROM notification_outbox o
-            LEFT JOIN user_notification_preferences p ON p.user_id=o.recipient_user_id
-            LEFT JOIN worker_profiles w ON w.user_id=o.recipient_user_id
-            WHERE o.id IN (SELECT id FROM picked)
+            SELECT c.id,c.recipient_user_id,c.event_type,c.payload::text AS payload,
+              CASE WHEN COALESCE(p.email_enabled,TRUE) THEN 'EMAIL'
+                   WHEN COALESCE(p.sms_enabled,FALSE) AND w.phone_verified_at IS NOT NULL THEN 'SMS'
+                   WHEN COALESCE(p.push_enabled,FALSE) AND EXISTS
+                     (SELECT 1 FROM push_device_endpoints pd WHERE pd.user_id=c.recipient_user_id AND pd.status='ACTIVE')
+                   THEN 'PUSH' ELSE 'IN_APP' END AS delivery_channel,c.attempts
+            FROM claimed c
+            LEFT JOIN user_notification_preferences p ON p.user_id=c.recipient_user_id
+            LEFT JOIN worker_profiles w ON w.user_id=c.recipient_user_id
             """, (rs,n) -> Map.of("id",rs.getObject("id",UUID.class),
                 "recipient",rs.getObject("recipient_user_id",UUID.class),
                 "event",rs.getString("event_type"),"payload",rs.getString("payload"),
-                "channel",rs.getString("delivery_channel"),"attempts",rs.getInt("attempts")), maxAttempts,batchSize);
+                "channel",rs.getString("delivery_channel"),"attempts",rs.getInt("attempts")), maxAttempts,batchSize); maxAttempts,batchSize);
     }
 
     private void deliver(Map<String,Object> row) {
