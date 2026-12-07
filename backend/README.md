@@ -16,6 +16,7 @@ Java 25 / Spring Boot modular monolith. All application endpoints require an OID
 | PUT | `/api/v1/workers/me` | Create or update own worker profile |
 | GET | `/api/v1/skills` | List active seeded skills |
 | PUT | `/api/v1/workers/me/skills` | Replace worker's self-declared skills |
+| PUT | `/api/v1/workers/me/marketplace-visibility` | Opt in or out of employer discovery |
 | POST | `/api/v1/workers/me/availability/rules` | Add recurring weekly availability |
 | POST | `/api/v1/workers/me/availability/exceptions` | Add date-specific availability override |
 | POST | `/api/v1/tenants/{tenantId}/shift-demands` | Create draft staffing demand |
@@ -29,11 +30,11 @@ Worker endpoints operate only on the authenticated user's worker profile. Tenant
 - V1: identity, tenants, employers, locations and worker profiles.
 - V2: skills, worker skills, recurring availability, exceptions and shift demand.
 - V3: initial retail and restaurant skill taxonomy.
-- V4: shift assignments with database-enforced active time-overlap protection.
+- V4: worker marketplace visibility opt-in and shift assignments with database-enforced active time-overlap protection.
 
 Worker skill updates are self-declared; no verification process is implemented. The matching API treats these skills as worker-declared evidence and labels candidates when skills are not verified. Availability is expanded from local wall-clock rules using each rule's IANA time zone. Overnight rules are supported; date-specific UNAVAILABLE exceptions subtract time and AVAILABLE exceptions add time. For daylight-saving transitions, nonexistent local times move forward to the first valid local time and ambiguous times use the earlier offset.
 
-Shift demands are created as DRAFT and can be published as OPEN if their start time is still in the future. The matching endpoint is read-only and requires an active tenant membership with OWNER, ADMIN, MANAGER, RECRUITER or VIEWER role. It applies required skill/proficiency, full-shift availability and active-assignment overlap checks before ranking. The deterministic score is capped at 100: base 70, up to 20 for required-skill proficiency, 10 for full-shift availability and up to 10 for optional skills. It returns reason codes and aggregate exclusion counts; it never sends offers or creates assignments.
+Shift demands are created as DRAFT and can be published as OPEN if their start time is still in the future. The matching endpoint is read-only and requires an active tenant membership with OWNER, ADMIN, MANAGER or RECRUITER role. Workers are excluded from employer discovery unless they explicitly opt in using `PUT /api/v1/workers/me/marketplace-visibility` with `{"visible":true}`; the V4 default is private (`false`). It applies required skill/proficiency, full-shift availability and active-assignment overlap checks before ranking. The deterministic score is capped at 100: base 70, up to 20 for required-skill proficiency, 10 for full-shift availability and up to 10 for optional skills. It returns reason codes and aggregate exclusion counts; it never sends offers or creates assignments.
 
 V4 adds `shift_assignments` and a PostgreSQL exclusion constraint preventing overlapping OFFERED, RESERVED or CONFIRMED assignments for a worker. Assignment creation/offer workflows are not implemented yet; the table supports matching conflict checks and the next lifecycle milestone.
 
