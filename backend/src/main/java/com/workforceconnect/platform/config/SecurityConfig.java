@@ -9,8 +9,14 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtDecoders;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -20,6 +26,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
     @Value("${workforceconnect.security.oidc-issuer-uri:}")
     private String issuerUri;
+    @Value("${workforceconnect.security.oidc-audience:api://default}")
+    private String audience;
     @Value("${workforceconnect.security.allowed-origins:}")
     private String allowedOrigins;
 
@@ -63,6 +71,16 @@ public class SecurityConfig {
         if (issuerUri == null || issuerUri.isBlank()) {
             throw new IllegalStateException("OIDC_ISSUER_URI must be set. Configure an OIDC issuer before starting the API.");
         }
-        return JwtDecoders.fromIssuerLocation(issuerUri);
+        if (audience == null || audience.isBlank()) {
+            throw new IllegalStateException("OIDC_AUDIENCE must be set to the API audience configured in Okta.");
+        }
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withIssuerLocation(issuerUri).build();
+        OAuth2TokenValidator<Jwt> issuerAndTime = JwtValidators.createDefaultWithIssuer(issuerUri);
+        OAuth2TokenValidator<Jwt> audienceValidator = token -> token.getAudience().contains(audience)
+            ? OAuth2TokenValidatorResult.success()
+            : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token",
+                "The access token does not target this API.", null));
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(issuerAndTime, audienceValidator));
+        return decoder;
     }
 }
