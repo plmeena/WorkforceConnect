@@ -1,0 +1,291 @@
+"use client";
+
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { api, recordId } from "../lib/api";
+
+type Skill = { code?: string; skillCode?: string; name?: string; category?: string };
+type MatchResult = { candidates?: Array<Record<string, unknown>>; eligibleWorkerCount?: number; evaluatedWorkerCount?: number };
+type Notice = { kind: "success" | "error" | "info"; text: string };
+
+const initialNotice: Notice = { kind: "info", text: "Connect to your WorkforceConnect API to get started." };
+
+export default function Home() {
+  const [mode, setMode] = useState<"employer" | "worker">("employer");
+  const [token, setToken] = useState("");
+  const [apiUrl, setApiUrl] = useState("http://localhost:8080");
+  const [notice, setNotice] = useState<Notice>(initialNotice);
+  const [busy, setBusy] = useState(false);
+  const [identity, setIdentity] = useState<Record<string, unknown> | null>(null);
+  const [tenantId, setTenantId] = useState("");
+  const [employerId, setEmployerId] = useState("");
+  const [locationId, setLocationId] = useState("");
+  const [demandId, setDemandId] = useState("");
+  const [workerId, setWorkerId] = useState("");
+  const [matches, setMatches] = useState<MatchResult | null>(null);
+  const [offers, setOffers] = useState<Array<Record<string, unknown>>>([]);
+  const [skills, setSkills] = useState<Skill[]>([]);
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [availabilityDay, setAvailabilityDay] = useState("6");
+  const [profile, setProfile] = useState({ givenName: "", familyName: "", phoneE164: "", homePostalCode: "", preferredTravelDistanceKm: "15" });
+
+  useEffect(() => {
+    const saved = sessionStorage.getItem("wc-access-token");
+    if (saved) setToken(saved);
+    const savedTenant = sessionStorage.getItem("wc-tenant-id");
+    if (savedTenant) setTenantId(savedTenant);
+    const savedEmployer = sessionStorage.getItem("wc-employer-id");
+    if (savedEmployer) setEmployerId(savedEmployer);
+    const savedLocation = sessionStorage.getItem("wc-location-id");
+    if (savedLocation) setLocationId(savedLocation);
+  }, []);
+
+  const configured = useMemo(() => token.trim().length > 0, [token]);
+
+  async function run<T>(action: () => Promise<T>, success: string, onSuccess?: (value: T) => void) {
+    setBusy(true);
+    setNotice({ kind: "info", text: "Working…" });
+    try {
+      const value = await action();
+      onSuccess?.(value);
+      setNotice({ kind: "success", text: success });
+    } catch (error) {
+      const message = error && typeof error === "object" && "message" in error
+        ? String((error as { message: unknown }).message) : "Unexpected error";
+      setNotice({ kind: "error", text: message });
+    } finally { setBusy(false); }
+  }
+
+  function saveToken(event: FormEvent) {
+    event.preventDefault();
+    sessionStorage.setItem("wc-access-token", token.trim());
+    setNotice({ kind: "success", text: "Access token saved for this browser session." });
+  }
+
+  async function connect() {
+    await run(() => api<Record<string, unknown>>("/api/v1/identity/me", token), "Connected to WorkforceConnect.", setIdentity);
+    const base = apiUrl.replace(/\/$/, "");
+    if (typeof window !== "undefined") {
+      // The API helper reads this public runtime setting; this value is shown for operator clarity.
+      window.localStorage.setItem("wc-api-base-url", base);
+    }
+  }
+
+  async function createTenant(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    await run(() => api<Record<string, unknown>>("/api/v1/tenants", token, { method: "POST", body: JSON.stringify({ name: data.get("name"), slug: data.get("slug") }) }), "Tenant created.", value => {
+      const id = recordId(value); if (id) { setTenantId(id); sessionStorage.setItem("wc-tenant-id", id); }
+    });
+  }
+
+  async function createEmployer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const data = new FormData(event.currentTarget);
+    await run(() => api<Record<string, unknown>>(`/api/v1/tenants/${tenantId}/employers`, token, { method: "POST", body: JSON.stringify({ legalName: data.get("legalName"), displayName: data.get("displayName"), businessType: data.get("businessType") }) }), "Employer account created.", value => {
+      const id = recordId(value); if (id) { setEmployerId(id); sessionStorage.setItem("wc-employer-id", id); }
+    });
+  }
+
+  async function createLocation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const data = new FormData(event.currentTarget);
+    await run(() => api<Record<string, unknown>>(`/api/v1/tenants/${tenantId}/employers/${employerId}/locations`, token, { method: "POST", body: JSON.stringify({ name: data.get("name"), countryCode: data.get("countryCode"), timezone: data.get("timezone"), city: data.get("city"), region: data.get("region"), postalCode: data.get("postalCode") }) }), "Location created.", value => {
+      const id = recordId(value); if (id) { setLocationId(id); sessionStorage.setItem("wc-location-id", id); }
+    });
+  }
+
+  async function createDemand(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const data = new FormData(event.currentTarget);
+    const start = new Date(String(data.get("startsAt"))).toISOString();
+    const end = new Date(String(data.get("endsAt"))).toISOString();
+    await run(() => api<Record<string, unknown>>(`/api/v1/tenants/${tenantId}/shift-demands`, token, { method: "POST", body: JSON.stringify({
+      employerId, locationId, roleTitle: data.get("roleTitle"), description: data.get("description"), startsAt: start, endsAt: end,
+      timezone: data.get("timezone"), headcount: Number(data.get("headcount")), hourlyPayAmount: Number(data.get("hourlyPayAmount")),
+      currencyCode: data.get("currencyCode"), requiredSkills: selectedSkills.map(skillCode => ({ skillCode, minimumProficiency: "BEGINNER", required: true }))
+    }) }), "Draft shift demand created.", value => { const id = recordId(value); if (id) setDemandId(id); });
+  }
+
+  async function publishDemand() {
+    await run(() => api(`/api/v1/tenants/${tenantId}/shift-demands/${demandId}/publish`, token, { method: "POST" }), "Shift demand published.");
+  }
+
+  async function loadMatches() {
+    await run(() => api<MatchResult>(`/api/v1/tenants/${tenantId}/shift-demands/${demandId}/matches?limit=50`, token), "Eligible candidates loaded.", setMatches);
+  }
+
+  async function sendOffer(worker: string) {
+    await run(() => api(`/api/v1/tenants/${tenantId}/shift-demands/${demandId}/offers`, token, { method: "POST", body: JSON.stringify({ workerId: worker }) }), "Shift offer sent.");
+  }
+
+  async function loadSkills() {
+    await run(() => api<Skill[]>("/api/v1/skills", token), "Skill catalogue loaded.", setSkills);
+  }
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await run(() => api("/api/v1/workers/me", token, { method: "PUT", body: JSON.stringify({ ...profile, preferredTravelDistanceKm: Number(profile.preferredTravelDistanceKm) }) }), "Worker profile saved.");
+  }
+
+  async function saveSkills() {
+    await run(() => api("/api/v1/workers/me/skills", token, { method: "PUT", body: JSON.stringify(selectedSkills.map(skillCode => ({ skillCode, proficiency: "INTERMEDIATE" }))) }), "Worker skills saved.");
+  }
+
+  async function saveAvailability(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const data = new FormData(event.currentTarget);
+    await run(() => api("/api/v1/workers/me/availability/rules", token, { method: "POST", body: JSON.stringify({
+      isoWeekday: Number(availabilityDay), startTime: data.get("startTime"), endTime: data.get("endTime"),
+      timezone: data.get("timezone"), effectiveFrom: data.get("effectiveFrom")
+    }) }), "Availability rule saved.");
+  }
+
+  async function setVisibility(visible: boolean) {
+    await run(() => api("/api/v1/workers/me/marketplace-visibility", token, { method: "PUT", body: JSON.stringify({ visible }) }), visible ? "Marketplace visibility enabled." : "Marketplace visibility disabled.");
+  }
+
+  async function loadOffers() {
+    await run(() => api<Array<Record<string, unknown>>>("/api/v1/workers/me/offers", token), "Your offers loaded.", setOffers);
+  }
+
+  async function respondOffer(id: string, accept: boolean) {
+    await run(() => api(`/api/v1/workers/me/offers/${id}/${accept ? "accept" : "decline"}`, token, { method: "POST", body: JSON.stringify({}) }), accept ? "Offer accepted." : "Offer declined.", () => loadOffers());
+  }
+
+  return (
+    <main className="shell">
+      <header className="topbar">
+        <a className="brand" href="#"><span className="brand-mark">W</span><span>Workforce<span className="brand-light">Connect</span></span></a>
+        <span className="environment">API-first workforce platform</span>
+      </header>
+      <section className="intro">
+        <div><p className="eyebrow">HOURLY WORKFORCE OPERATIONS</p><h1>Put every available hour to work.</h1><p className="lede">One place for employers to plan coverage and for workers to share skills, availability and shift preferences.</p></div>
+        <div className="intro-stat"><strong>01</strong><span>Retail & restaurants first</span></div>
+      </section>
+      <section className="connection panel">
+        <div className="section-heading"><div><p className="eyebrow">SECURE API CONNECTION</p><h2>Connect your account</h2></div><span className={configured ? "status status-ready" : "status"}>{configured ? "Token entered" : "Not connected"}</span></div>
+        <form className="connection-form" onSubmit={saveToken}>
+          <label className="field grow"><span>OIDC access token</span><input type="password" autoComplete="off" value={token} onChange={e => setToken(e.target.value)} placeholder="Paste a valid bearer token" /></label>
+          <button className="button button-secondary" disabled={!configured || busy}>Save token</button>
+          <button className="button" type="button" disabled={!configured || busy} onClick={connect}>Verify connection</button>
+        </form>
+        {identity && <p className="subtle">Authenticated identity loaded successfully.</p>}
+        <p className="hint">Development setup: token is held in session storage only. Configure the API URL with NEXT_PUBLIC_API_BASE_URL and enable the frontend origin in CORS_ALLOWED_ORIGINS. Production should replace manual token entry with your OIDC provider's Authorization Code + PKCE flow.</p>
+      </section>
+
+      <nav className="tabs" aria-label="Workspace">
+        <button className={mode === "employer" ? "tab active" : "tab"} onClick={() => setMode("employer")}>Employer workspace</button>
+        <button className={mode === "worker" ? "tab active" : "tab"} onClick={() => setMode("worker")}>Worker workspace</button>
+      </nav>
+      <div className={`notice notice-${notice.kind}`} role="status">{notice.text}</div>
+
+      {mode === "employer" ? (
+        <section className="workspace">
+          <div className="section-heading"><div><p className="eyebrow">EMPLOYER OPERATIONS</p><h2>Build your staffing plan</h2></div><span className="pill">Employer portal</span></div>
+          <div className="grid">
+            <article className="panel">
+              <Step number="01" title="Create your organization" description="Set up the tenant that owns your workforce operations." />
+              <form onSubmit={createTenant} className="form-stack">
+                <Field label="Organization name" name="name" placeholder="Northstar Hospitality" required />
+                <Field label="Unique URL slug" name="slug" placeholder="northstar-hospitality" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required />
+                <button className="button" disabled={!configured || busy}>Create organization</button>
+              </form>
+              <IdValue label="Tenant ID" value={tenantId} onChange={setTenantId} />
+            </article>
+            <article className="panel">
+              <Step number="02" title="Add an employer" description="Create the legal or operating employer account." />
+              <form onSubmit={createEmployer} className="form-stack">
+                <Field label="Legal name" name="legalName" placeholder="Northstar Hospitality LLC" required />
+                <Field label="Display name" name="displayName" placeholder="Northstar" required />
+                <label className="field"><span>Business type</span><select name="businessType"><option value="COMPANY">Company</option><option value="FRANCHISE">Franchise</option><option value="SOLE_PROPRIETOR">Sole proprietor</option><option value="NONPROFIT">Nonprofit</option><option value="OTHER">Other</option></select></label>
+                <button className="button" disabled={!configured || !tenantId || busy}>Create employer</button>
+              </form>
+              <IdValue label="Employer ID" value={employerId} onChange={setEmployerId} />
+            </article>
+            <article className="panel">
+              <Step number="03" title="Add a work location" description="Use the location's IANA time zone for accurate scheduling." />
+              <form onSubmit={createLocation} className="form-stack">
+                <Field label="Location name" name="name" placeholder="Downtown store" required />
+                <div className="two-fields"><Field label="City" name="city" placeholder="Dallas" /><Field label="State / region" name="region" placeholder="TX" /></div>
+                <div className="two-fields"><Field label="Postal code" name="postalCode" placeholder="75009" /><Field label="Country code" name="countryCode" defaultValue="US" required /></div>
+                <Field label="IANA time zone" name="timezone" defaultValue="America/Chicago" required />
+                <button className="button" disabled={!configured || !tenantId || !employerId || busy}>Create location</button>
+              </form>
+              <IdValue label="Location ID" value={locationId} onChange={setLocationId} />
+            </article>
+            <article className="panel">
+              <Step number="04" title="Publish a shift" description="Create a draft staffing demand, then publish it for matching." />
+              <form onSubmit={createDemand} className="form-stack">
+                <Field label="Role title" name="roleTitle" placeholder="Restaurant associate" required />
+                <Field label="Description" name="description" placeholder="Front-of-house service and closing duties" />
+                <div className="two-fields"><Field label="Start (local)" name="startsAt" type="datetime-local" required /><Field label="End (local)" name="endsAt" type="datetime-local" required /></div>
+                <div className="two-fields"><Field label="Headcount" name="headcount" type="number" defaultValue="2" required /><Field label="Hourly pay" name="hourlyPayAmount" type="number" step="0.01" defaultValue="18" required /></div>
+                <div className="two-fields"><Field label="Currency" name="currencyCode" defaultValue="USD" required /><Field label="IANA time zone" name="timezone" defaultValue="America/Chicago" required /></div>
+                <SkillPicker skills={skills} selected={selectedSkills} onToggle={code => setSelectedSkills(old => old.includes(code) ? old.filter(x => x !== code) : [...old, code])} onLoad={loadSkills} busy={busy} />
+                <button className="button" disabled={!configured || !tenantId || !employerId || !locationId || busy}>Create draft shift</button>
+              </form>
+              <IdValue label="Demand ID" value={demandId} onChange={setDemandId} />
+              <div className="button-row"><button className="button button-secondary" disabled={!configured || !demandId || busy} onClick={publishDemand}>Publish demand</button><button className="button button-secondary" disabled={!configured || !demandId || busy} onClick={loadMatches}>Find eligible workers</button></div>
+            </article>
+          </div>
+          {matches && <article className="panel results"><div className="section-heading"><div><p className="eyebrow">DETERMINISTIC MATCHING</p><h3>{matches.eligibleWorkerCount ?? matches.candidates?.length ?? 0} eligible workers</h3></div><span className="pill">Employer controlled</span></div><p className="subtle">Candidates are filtered by required skills, availability and active assignment conflicts. Offers are sent only after an employer action.</p>
+            {(matches.candidates ?? []).map((candidate, index) => <div className="candidate" key={String(candidate.workerId ?? index)}><div><strong>{String(candidate.displayName ?? "Eligible worker")}</strong><p>{Array.isArray(candidate.reasons) ? candidate.reasons.join(" · ") : "Eligibility checks passed"}</p></div><div className="candidate-action"><b>{String(candidate.matchScore ?? "—")}/100</b><button className="button button-small" onClick={() => sendOffer(String(candidate.workerId))} disabled={busy}>Send offer</button></div></div>)}
+          </article>}
+        </section>
+      ) : (
+        <section className="workspace">
+          <div className="section-heading"><div><p className="eyebrow">WORKER EXPERIENCE</p><h2>Make your availability visible</h2></div><span className="pill">Worker workspace</span></div>
+          <div className="grid">
+            <article className="panel">
+              <Step number="01" title="Your worker profile" description="Keep your contact and travel preferences current." />
+              <form className="form-stack" onSubmit={saveProfile}>
+                <div className="two-fields"><Field label="First name" value={profile.givenName} onChange={v => setProfile(p => ({ ...p, givenName: v }))} /><Field label="Last name" value={profile.familyName} onChange={v => setProfile(p => ({ ...p, familyName: v }))} /></div>
+                <Field label="Phone (E.164)" value={profile.phoneE164} onChange={v => setProfile(p => ({ ...p, phoneE164: v }))} placeholder="+12145550123" />
+                <div className="two-fields"><Field label="Home ZIP / postal code" value={profile.homePostalCode} onChange={v => setProfile(p => ({ ...p, homePostalCode: v }))} /><Field label="Travel distance (km)" type="number" value={profile.preferredTravelDistanceKm} onChange={v => setProfile(p => ({ ...p, preferredTravelDistanceKm: v }))} /></div>
+                <button className="button" disabled={!configured || busy}>Save worker profile</button>
+              </form>
+            </article>
+            <article className="panel">
+              <Step number="02" title="Skills and experience" description="Choose skills from the shared retail and restaurant taxonomy." />
+              <SkillPicker skills={skills} selected={selectedSkills} onToggle={code => setSelectedSkills(old => old.includes(code) ? old.filter(x => x !== code) : [...old, code])} onLoad={loadSkills} busy={busy} />
+              <button className="button" disabled={!configured || !selectedSkills.length || busy} onClick={saveSkills}>Save my skills</button>
+              <p className="hint">Skills are self-declared until an employer or authorized process verifies them.</p>
+            </article>
+            <article className="panel">
+              <Step number="03" title="Weekly availability" description="Availability uses local time and an IANA time zone." />
+              <form className="form-stack" onSubmit={saveAvailability}>
+                <label className="field"><span>Day of week</span><select value={availabilityDay} onChange={e => setAvailabilityDay(e.target.value)}><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="7">Sunday</option></select></label>
+                <div className="two-fields"><Field label="Start time" name="startTime" type="time" defaultValue="09:00" required /><Field label="End time" name="endTime" type="time" defaultValue="17:00" required /></div>
+                <Field label="IANA time zone" name="timezone" defaultValue="America/Chicago" required />
+                <Field label="Effective from" name="effectiveFrom" type="date" required />
+                <button className="button" disabled={!configured || busy}>Save availability</button>
+              </form>
+            </article>
+            <article className="panel">
+              <Step number="04" title="Marketplace and offers" description="You control whether employers can discover your profile." />
+              <div className="button-row"><button className="button" disabled={!configured || busy} onClick={() => setVisibility(true)}>Make me discoverable</button><button className="button button-secondary" disabled={!configured || busy} onClick={() => setVisibility(false)}>Pause discovery</button></div>
+              <div className="divider" />
+              <button className="button button-secondary" disabled={!configured || busy} onClick={loadOffers}>Refresh my shift offers</button>
+              {offers.map((offer, index) => <div className="offer" key={String(offer.id ?? index)}><div><strong>{String(offer.roleTitle ?? offer.shiftTitle ?? "Shift offer")}</strong><p>{String(offer.startsAt ?? "")} · {String(offer.status ?? "PENDING")}</p></div><div className="button-row"><button className="button button-small" disabled={busy} onClick={() => respondOffer(String(offer.id), true)}>Accept</button><button className="button button-small button-secondary" disabled={busy} onClick={() => respondOffer(String(offer.id), false)}>Decline</button></div></div>)}
+            </article>
+          </div>
+        </section>
+      )}
+      <footer><span>WorkforceConnect</span><span>Deterministic eligibility · Human-controlled decisions · Tenant-aware APIs</span></footer>
+    </main>
+  );
+}
+
+function Field(props: { label: string; name?: string; value?: string; onChange?: (value: string) => void; placeholder?: string; type?: string; defaultValue?: string; required?: boolean; pattern?: string; step?: string }) {
+  return <label className="field"><span>{props.label}</span><input name={props.name} type={props.type ?? "text"} value={props.value} defaultValue={props.value === undefined ? props.defaultValue : undefined} onChange={props.onChange ? e => props.onChange?.(e.target.value) : undefined} placeholder={props.placeholder} required={props.required} pattern={props.pattern} step={props.step} /></label>;
+}
+
+function Step({ number, title, description }: { number: string; title: string; description: string }) {
+  return <div className="step"><span>{number}</span><div><h3>{title}</h3><p>{description}</p></div></div>;
+}
+
+function IdValue({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return <label className="field id-field"><span>{label} (editable)</span><input value={value} onChange={e => onChange(e.target.value)} placeholder="Generated after creation; paste an existing ID if needed" /></label>;
+}
+
+function SkillPicker({ skills, selected, onToggle, onLoad, busy }: { skills: Skill[]; selected: string[]; onToggle: (code: string) => void; onLoad: () => void; busy: boolean }) {
+  return <div className="skill-picker"><div className="skill-heading"><span>Skill requirements / skills</span><button type="button" className="text-button" onClick={onLoad} disabled={busy}>Load catalogue</button></div>
+    {skills.length === 0 ? <p className="hint">Load the catalogue to select supported skills.</p> : <div className="skill-list">{skills.map((skill, index) => { const code = skill.code ?? skill.skillCode ?? ""; return <label className="skill-option" key={code || index}><input type="checkbox" checked={selected.includes(code)} onChange={() => onToggle(code)} /><span>{skill.name ?? code}<small>{skill.category ?? code}</small></span></label>; })}</div>}
+  </div>;
+}
