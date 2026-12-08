@@ -21,15 +21,22 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     }
   }
 
-  const session = await getServerSession(authOptions);
-  if (!session) return NextResponse.json({ message: "Authentication required" }, { status: 401 });
+  const localBypass = process.env.WORKFORCECONNECT_LOCAL_AUTH_BYPASS === "true"
+    && process.env.NODE_ENV !== "production";
+  let apiAccessToken: string | undefined;
 
-  const jwt = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET }) as (JWT & {
-    accessToken?: string; accessTokenExpires?: number;
-  }) | null;
-  if (!jwt?.accessToken) return NextResponse.json({ message: "No API access token in the active session" }, { status: 401 });
-  if (jwt.accessTokenExpires && Date.now() >= jwt.accessTokenExpires) {
-    return NextResponse.json({ message: "Your sign-in has expired. Please sign in again." }, { status: 401 });
+  if (!localBypass) {
+    const session = await getServerSession(authOptions);
+    if (!session) return NextResponse.json({ message: "Authentication required" }, { status: 401 });
+
+    const jwt = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET }) as (JWT & {
+      accessToken?: string; accessTokenExpires?: number;
+    }) | null;
+    if (!jwt?.accessToken) return NextResponse.json({ message: "No API access token in the active session" }, { status: 401 });
+    if (jwt.accessTokenExpires && Date.now() >= jwt.accessTokenExpires) {
+      return NextResponse.json({ message: "Your sign-in has expired. Please sign in again." }, { status: 401 });
+    }
+    apiAccessToken = jwt.accessToken;
   }
 
   const { path } = await context.params;
@@ -39,9 +46,9 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   upstreamUrl.search = new URL(request.url).search;
 
   const headers = new Headers({
-    Accept: request.headers.get("accept") ?? "application/json",
-    Authorization: `Bearer ${jwt.accessToken}`
+    Accept: request.headers.get("accept") ?? "application/json"
   });
+  if (apiAccessToken) headers.set("Authorization", `Bearer ${apiAccessToken}`);
   for (const name of ["content-type", "x-request-id"]) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
