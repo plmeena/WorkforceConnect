@@ -11,6 +11,7 @@ type Notice = { kind: "success" | "error" | "info"; text: string };
 type CalendarShift = { id: string; roleTitle: string; startsAt: string; endsAt: string; timezone: string; location: string };
 
 const initialNotice: Notice = { kind: "info", text: "Connect to your WorkforceConnect API to get started." };
+const localAuthEnabled = process.env.NEXT_PUBLIC_WORKFORCECONNECT_LOCAL_AUTH_BYPASS === "true";
 
 export default function Home() {
   const [mode, setMode] = useState<"employer" | "worker">("employer");
@@ -158,9 +159,9 @@ export default function Home() {
       </section>
       <section className="connection panel">
         <div className="section-heading"><div><p className="eyebrow">SECURE API CONNECTION</p><h2>Organization sign-in</h2></div><span className={configured ? "status status-ready" : "status"}>{configured ? "Authenticated" : "Sign-in required"}</span></div>
-        <div className="connection-form"><p className="subtle">Sign in through your organization’s OIDC identity provider. API access tokens remain server-side in an encrypted session cookie.</p><AuthControls />{configured && <button className="button button-secondary" disabled={busy} onClick={connect}>Verify API access</button>}</div>
+        <div className="connection-form"><p className="subtle">{localAuthEnabled ? "Local development mode: use the synthetic local developer identity. Do not enable this mode outside your isolated machine." : "Sign in through your organization’s OIDC identity provider. API access tokens remain server-side in an encrypted session cookie."}</p><AuthControls />{configured && <button className="button button-secondary" disabled={busy} onClick={connect}>Verify API access</button>}</div>
         {identity && <p className="subtle">Authenticated API identity verified.</p>}
-        <p className="hint">Configure the OIDC issuer, client ID, client secret and server-side API URL in the deployment environment. The backend continues to enforce tenant membership and permissions.</p>
+        <p className="hint">{localAuthEnabled ? "The local profile bypasses API authentication only. Tenant membership and role permissions are still enforced." : "Configure the OIDC issuer, client ID, client secret and server-side API URL in the deployment environment. The backend continues to enforce tenant membership and permissions."}</p>
       </section>
 
       <nav className="tabs" aria-label="Workspace">
