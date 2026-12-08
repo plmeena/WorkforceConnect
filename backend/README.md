@@ -1,7 +1,7 @@
 # Backend
 
 ## Current implementation
-Java 25 / Spring Boot modular monolith. API endpoints require an OIDC JWT, except the private token-authenticated ICS feed. Configure the Okta custom authorization server issuer using `OIDC_ISSUER_URI` and its API audience using `OIDC_AUDIENCE` (default `api://default`). JWT signature, issuer, time claims and audience are validated.
+Java 25 / Spring Boot modular monolith. By default, API endpoints require an OIDC JWT, except the private token-authenticated ICS feed. The default profile validates JWT signature, issuer, time claims and audience. An explicitly activated `local` profile disables JWT authentication only for isolated local development and supplies a synthetic `local-dev-user`; never activate it in shared, staging or production environments.
 
 ### Implemented endpoints
 
@@ -82,21 +82,27 @@ Overtime is currently allocated in approval order across approved shifts within 
 
 ## Run locally
 
-Requirements: JDK 25, Maven 3.9+, Docker and an Okta organization with API Access Management enabled.
+Requirements: JDK 25, Maven 3.9+ and PostgreSQL.
 
-Set the Okta custom authorization server issuer and audience before starting the API:
+**Local development without Okta:** start the API with the `local` profile. It installs a synthetic authenticated identity named `local-dev-user`, so API calls work without a bearer token. This profile disables authentication, not tenant authorization: tenant membership and role checks still apply. The first user to create a tenant becomes its OWNER.
 
 ```bash
-export OIDC_ISSUER_URI="https://your-okta-domain/oauth2/default"
-export OIDC_AUDIENCE="api://default"
 export DATABASE_URL="jdbc:postgresql://localhost:5432/workforceconnect"
 export DATABASE_USERNAME="workforceconnect"
 export DATABASE_PASSWORD="workforceconnect"
 cd backend
+SPRING_PROFILES_ACTIVE=local mvn spring-boot:run
+```
+
+**Normal Okta-backed run:** omit the `local` profile and set the issuer/audience:
+
+```bash
+export OIDC_ISSUER_URI="https://your-okta-domain/oauth2/default"
+export OIDC_AUDIENCE="api://default"
 mvn spring-boot:run
 ```
 
-Flyway applies versioned migrations at startup. Do not use production data or credentials locally. The backend validates JWT signature, issuer, time claims and the configured audience. The GitHub Actions backend workflow runs `mvn verify` on Java 25 with PostgreSQL 16 and executes a clean-database migration smoke test through V9.
+Flyway applies versioned migrations at startup. Do not use production data or credentials locally. The GitHub Actions backend workflow runs `mvn verify` on Java 25 with PostgreSQL 16 and executes a clean-database migration smoke test through V9.
 
 ## Okta integration notes
 
@@ -112,7 +118,7 @@ Healthcare matching remains disabled until credentialing, expiration/revocation 
 
 ## Security configuration
 
-- OIDC issuer and audience validation are mandatory for API JWTs.
+- The default profile requires OIDC issuer and audience validation for API JWTs. The `local` profile is an explicit developer-only exception and must never be deployed.
 - Browser origins are denied by default. Set `CORS_ALLOWED_ORIGINS` to an explicit comma-separated allowlist; wildcard origins and credentialed CORS are not enabled.
 - The API sends anti-framing, content-type, HSTS and restrictive content-security headers.
 - Health and info probes are public; other endpoints require authentication. Tenant-scoped operations must still enforce membership and role checks in the service layer.
