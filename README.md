@@ -45,6 +45,10 @@ WorkforceConnect connects organizations that need hourly coverage with people wh
 4. Version APIs and events; use idempotent consumers and transactional outbox.
 5. Use synthetic data outside production; never commit secrets or personal data.
 
+## Local development
+
+- [macOS development environment setup](scripts/dev/README.md) — bootstrap Java 25, Node.js, Docker, PostgreSQL and Okta app configuration.
+
 ## Start here
 1. [Product overview](docs/requirements/product-overview.md)
 2. [Architecture](docs/architecture/overview.md)
