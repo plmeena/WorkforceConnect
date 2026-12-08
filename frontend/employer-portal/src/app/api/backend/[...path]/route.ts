@@ -42,7 +42,9 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const { path } = await context.params;
   const apiBase = process.env.WORKFORCECONNECT_API_BASE_URL;
   if (!apiBase) return NextResponse.json({ message: "WORKFORCECONNECT_API_BASE_URL is not configured" }, { status: 503 });
-  const upstreamUrl = new URL(`/api/${path.map(encodeURIComponent).join("/")}`, apiBase);
+  // The catch-all route already receives the complete backend path (for example, api/v1/tenants).
+  // Do not prepend another /api segment or requests will incorrectly reach /api/api/v1/....
+  const upstreamUrl = new URL(`/${path.map(encodeURIComponent).join("/")}`, apiBase);
   upstreamUrl.search = new URL(request.url).search;
 
   const headers = new Headers({
