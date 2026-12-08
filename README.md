@@ -47,7 +47,7 @@ WorkforceConnect connects organizations that need hourly coverage with people wh
 
 ## Local development
 
-- [macOS development environment setup](scripts/dev/README.md) — bootstrap Java 25, Node.js, Docker, PostgreSQL and Okta app configuration.
+- [macOS development environment setup](scripts/dev/README.md) — bootstrap Java 25, Node.js, Docker, PostgreSQL, Git/GitHub, VS Code and Okta app configuration.
 
 ## Start here
 1. [Product overview](docs/requirements/product-overview.md)
