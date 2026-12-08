@@ -273,6 +273,44 @@ The Java runtime path assumes \`JAVA_HOME\` points to JDK 25. Treat workspace se
 
 Open the integrated terminal with \`Ctrl+\`\` (Control + backtick). Use separate terminal tabs for PostgreSQL, backend, employer portal and Expo so logs remain visible. Use the Source Control view to inspect diffs, stage selected files and commit. Do not stage environment files or secrets.
 
+## Local development without Okta
+
+For a local-only workflow, the backend and employer portal can run with a synthetic developer identity. No Okta tenant, client ID or client secret is needed for these two components.
+
+1. In `backend`, start the API using the explicit local profile:
+
+   ```bash
+   cd backend
+   SPRING_PROFILES_ACTIVE=local mvn spring-boot:run
+   ```
+
+2. In `frontend/employer-portal/.env.local`, set both flags to `true` and keep a local NextAuth secret:
+
+   ```dotenv
+   WORKFORCECONNECT_LOCAL_AUTH_BYPASS=true
+   NEXT_PUBLIC_WORKFORCECONNECT_LOCAL_AUTH_BYPASS=true
+   NEXTAUTH_URL=http://localhost:3000
+   NEXTAUTH_SECRET=replace-with-a-long-random-local-secret
+   WORKFORCECONNECT_API_BASE_URL=http://localhost:8080
+   ```
+
+   Generate a secret with `openssl rand -base64 32`. Restart the Next.js development server after changing environment variables.
+
+3. Start the portal:
+
+   ```bash
+   cd frontend/employer-portal
+   npm run dev
+   ```
+
+4. Open `http://localhost:3000` and choose **Continue as local developer**.
+
+The backend and portal use the fixed synthetic identity `local-dev-user`. The first tenant created under this identity is owned by that user. Tenant membership and role checks remain active; this is not a tenant authorization bypass.
+
+**Security boundary:** the backend bypass is activated only by `SPRING_PROFILES_ACTIVE=local`. The portal bypass requires both environment flags and is blocked when `NODE_ENV=production`. Never expose this mode to a network, shared development environment, staging or production. Do not commit `.env.local`. The worker mobile app still uses its configured Okta native-app sign-in; this local shortcut currently covers the backend and employer web portal only.
+
+To return to normal Okta authentication, unset `SPRING_PROFILES_ACTIVE` and set both portal bypass flags to `false` (or remove them), then restart the API and portal.
+
 ## Troubleshooting
 
 - **Java not found / wrong Java:** confirm `java -version` reports 25. On Apple Silicon Homebrew normally uses `/opt/homebrew`; Intel normally uses `/usr/local`. Restart Terminal after installing Java.
