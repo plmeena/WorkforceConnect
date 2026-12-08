@@ -1,0 +1,6 @@
+# Active only when SPRING_PROFILES_ACTIVE=local is explicitly set.
+# Local profile disables API JWT validation and uses a synthetic local-dev-user identity.
+# Never use this profile outside an isolated developer machine.
+workforceconnect:
+  security:
+    allowed-origins: http://localhost:3000,http://127.0.0.1:3000,http://localhost:19006,http://127.0.0.1:19006
