@@ -121,6 +121,158 @@ docker compose -f infrastructure/docker-compose.yml logs -f postgres
 docker compose -f infrastructure/docker-compose.yml down
 ```
 
+
+## Git and GitHub setup
+
+Git is included with Xcode Command Line Tools. Verify it is available:
+
+\`\`\`bash
+git --version
+xcode-select --install
+\`\`\`
+
+Set your commit identity (use the name and email associated with your GitHub account):
+
+\`\`\`bash
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+git config --global init.defaultBranch main
+git config --global pull.ff only
+git config --global fetch.prune true
+\`\`\`
+
+Check with \`git config --global --list\`. If you use multiple Git identities, configure name/email per repository instead.
+
+### Authenticate with GitHub
+
+Recommended: GitHub CLI with browser-based authentication:
+
+\`\`\`bash
+brew install gh
+gh auth login
+gh auth status
+git remote -v
+\`\`\`
+
+Choose **GitHub.com**, **HTTPS** (or SSH if you have configured a key), and browser authentication.
+
+For SSH instead, create a key and add its public key to GitHub under **Settings → SSH and GPG keys**:
+
+\`\`\`bash
+ssh-keygen -t ed25519 -C "you@example.com"
+eval "$(ssh-agent -s)"
+ssh-add --apple-use-keychain ~/.ssh/id_ed25519
+pbcopy < ~/.ssh/id_ed25519.pub
+ssh -T git@github.com
+\`\`\`
+
+Never share or commit the private key. To switch this repository to SSH after adding the key:
+
+\`\`\`bash
+git remote set-url origin git@github.com:plmeena/WorkforceConnect.git
+\`\`\`
+
+### Everyday repository workflow
+
+\`\`\`bash
+git status
+git switch -c feature/your-change
+# edit and test
+git add .
+git diff --cached
+git commit -m "Describe the change"
+git push -u origin feature/your-change
+\`\`\`
+
+Open a pull request on GitHub, review CI checks, and merge only after required checks pass. Never commit \`.env\` files, credentials, local databases, build output or personal data. Review staged changes before every commit.
+
+## Visual Studio Code setup
+
+Install Visual Studio Code using Homebrew:
+
+\`\`\`bash
+brew install --cask visual-studio-code
+\`\`\`
+
+Or use [the official Visual Studio Code download page](https://code.visualstudio.com/). Open the repository root:
+
+\`\`\`bash
+code .
+\`\`\`
+
+If \`code\` is not found, open VS Code, press \`Cmd+Shift+P\`, run **Shell Command: Install 'code' command in PATH**, then restart Terminal.
+
+### Recommended extensions
+
+Install from Extensions (\`Cmd+Shift+X\`) or the command line:
+
+\`\`\`bash
+code --install-extension vscjava.vscode-java-pack
+code --install-extension vmware.vscode-spring-boot
+code --install-extension redhat.vscode-yaml
+code --install-extension esbenp.prettier-vscode
+code --install-extension dbaeumer.vscode-eslint
+code --install-extension ms-azuretools.vscode-docker
+code --install-extension eamodio.gitlens
+code --install-extension ms-python.python
+code --install-extension ms-python.vscode-pylance
+code --install-extension yzhang.markdown-all-in-one
+\`\`\`
+
+These cover Java/Maven/Spring, TypeScript formatting and linting, Docker, Python, YAML and Markdown. Install extensions from the official Marketplace and review publisher trust.
+
+### Configure Java 25
+
+Confirm the JDK selected by your shell:
+
+\`\`\`bash
+java -version
+/usr/libexec/java_home -V
+\`\`\`
+
+If VS Code does not detect Java 25, open Settings (\`Cmd+,\`), search for **Java: Configure Runtime**, and select the installed JDK 25. You can also set this in your shell profile:
+
+\`\`\`bash
+export JAVA_HOME="$(brew --prefix openjdk@25)"
+export PATH="$JAVA_HOME/bin:$PATH"
+\`\`\`
+
+Restart VS Code after changing the shell profile. Open the repository root and allow the Java language server to import the Maven project before debugging.
+
+### Optional workspace settings
+
+Create \`.vscode/settings.json\` at the repository root if you want these settings:
+
+\`\`\`json
+{
+  "editor.formatOnSave": true,
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit"
+  },
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true,
+  "java.configuration.updateBuildConfiguration": "automatic",
+  "java.configuration.runtimes": [
+    {
+      "name": "JavaSE-25",
+      "path": "\${env:JAVA_HOME}",
+      "default": true
+    }
+  ],
+  "files.exclude": {
+    "**/node_modules": true,
+    "**/target": true,
+    "**/.next": true
+  }
+}
+\`\`\`
+
+The Java runtime path assumes \`JAVA_HOME\` points to JDK 25. Treat workspace settings as optional; do not commit personal preferences unless the team agrees to maintain them.
+
+### Integrated terminal and Source Control
+
+Open the integrated terminal with \`Ctrl+\`\` (Control + backtick). Use separate terminal tabs for PostgreSQL, backend, employer portal and Expo so logs remain visible. Use the Source Control view to inspect diffs, stage selected files and commit. Do not stage environment files or secrets.
+
 ## Troubleshooting
 
 - **Java not found / wrong Java:** confirm `java -version` reports 25. On Apple Silicon Homebrew normally uses `/opt/homebrew`; Intel normally uses `/usr/local`. Restart Terminal after installing Java.
