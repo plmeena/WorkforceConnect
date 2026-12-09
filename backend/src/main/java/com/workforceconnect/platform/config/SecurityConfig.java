@@ -18,7 +18,6 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
-import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.ClientRegistrations;
@@ -33,6 +32,8 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.cors.CorsConfiguration;
@@ -43,10 +44,14 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @Profile("!local")
 @EnableConfigurationProperties(OidcProviderProperties.class)
 public class SecurityConfig {
-    @Value("${OIDC_ISSUER_URI:}")
+    @Value("${API_JWT_ISSUER_URI:}")
     private String issuerUri;
-    @Value("${OIDC_AUDIENCE:}")
+    @Value("${API_JWT_AUDIENCE:}")
     private String audience;
+    @Value("${SERVER_SERVLET_SESSION_COOKIE_DOMAIN:}")
+    private String cookieDomain;
+    @Value("${SESSION_COOKIE_SECURE:false}")
+    private boolean secureCookies;
     @Value("${workforceconnect.security.allowed-origins:}")
     private String allowedOrigins;
     @Value("${workforceconnect.security.web-base-url:http://localhost:3000}")
@@ -94,8 +99,14 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, OidcProviderProperties oidc) throws Exception {
-        http.csrf(csrf -> csrf.disable())
+    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        csrfRepository.setCookieCustomizer(cookie -> {
+            cookie.path("/").sameSite("Lax").secure(secureCookies);
+            if (cookieDomain != null && !cookieDomain.isBlank()) cookie.domain(cookieDomain);
+        });
+        http.csrf(csrf -> csrf.csrfTokenRepository(csrfRepository)
+                .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
             .cors(Customizer.withDefaults())
             .addFilterBefore(apiOriginValidationFilter(), AuthorizationFilter.class)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
@@ -121,7 +132,7 @@ public class SecurityConfig {
         // that issues JWT access tokens for the configured WorkAnyTime API audience.
         if (issuerUri != null && !issuerUri.isBlank()) {
             if (audience == null || audience.isBlank()) {
-                throw new IllegalStateException("OIDC_AUDIENCE must be configured with OIDC_ISSUER_URI.");
+                throw new IllegalStateException("API_JWT_AUDIENCE must be configured with API_JWT_ISSUER_URI.");
             }
             http.oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()));
         }
@@ -169,7 +180,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    @ConditionalOnProperty(name = "OIDC_ISSUER_URI")
+    @ConditionalOnProperty(name = "API_JWT_ISSUER_URI")
     JwtDecoder jwtDecoder() {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withIssuerLocation(issuerUri).build();
         OAuth2TokenValidator<Jwt> issuerAndTime = JwtValidators.createDefaultWithIssuer(issuerUri);
