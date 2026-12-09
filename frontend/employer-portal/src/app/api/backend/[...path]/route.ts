@@ -25,6 +25,9 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     const session = await getServerSession(authOptions);
     if (!session) return NextResponse.json({ message: "Authentication required" }, { status: 401 });
   }
+  else if (!request.cookies.get("WATSESSION") && !request.cookies.get("JSESSIONID")) {
+    return NextResponse.json({ message: "Authentication required" }, { status: 401 });
+  }
 
   const { path } = await context.params;
   const apiBase = process.env.WORKFORCECONNECT_API_BASE_URL;
