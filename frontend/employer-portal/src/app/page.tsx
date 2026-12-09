@@ -232,7 +232,7 @@ export default function Home() {
   }
 
   return (
-    <main className="shell">
+    <main className={`shell ${configured ? "is-authenticated" : "is-guest"}`}>
       <header className="topbar">
         <a className="brand" href="#"><span className="brand-mark">WAT</span><span>Work<span className="brand-light">AnyTime</span></span></a>
         <span className="environment">API-first workforce platform</span>
