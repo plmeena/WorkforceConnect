@@ -27,6 +27,45 @@ public class ShiftDemandService {
         this.identity = identity;
     }
 
+    @Transactional(readOnly = true)
+    public Map<String,Object> myWorkspace(Authentication auth, UUID tenantId) {
+        access.requireRole(auth, tenantId, "OWNER", "ADMIN", "MANAGER", "RECRUITER", "VIEWER");
+        Map<String,Object> result = new java.util.LinkedHashMap<>();
+        result.put("tenant", jdbc.queryForMap("""
+            SELECT id, name, slug, status FROM tenants WHERE id = ?
+            """, tenantId));
+        result.put("employers", jdbc.queryForList("""
+            SELECT id, legal_name AS "legalName", display_name AS "displayName",
+                   business_type AS "businessType", status
+            FROM employer_accounts WHERE tenant_id = ? ORDER BY display_name
+            """, tenantId));
+        result.put("locations", jdbc.queryForList("""
+            SELECT id, employer_id AS "employerId", name, city, region, postal_code AS "postalCode",
+                   country_code AS "countryCode", timezone, status
+            FROM employer_locations WHERE tenant_id = ? ORDER BY name
+            """, tenantId));
+        result.put("shifts", jdbc.queryForList("""
+            SELECT d.id, d.employer_id AS "employerId", e.display_name AS "employerName",
+                   d.location_id AS "locationId", l.name AS "locationName",
+                   d.role_title AS "roleTitle", d.description,
+                   d.starts_at AS "startsAt", d.ends_at AS "endsAt", d.timezone,
+                   d.headcount, d.hourly_pay_amount AS "hourlyPayAmount",
+                   d.currency_code AS "currencyCode", d.status,
+                   (SELECT count(*) FROM shift_assignments a WHERE a.shift_demand_id=d.id
+                     AND a.status IN ('CONFIRMED','COMPLETED')) AS "confirmedCount",
+                   (SELECT count(*) FROM shift_assignments a WHERE a.shift_demand_id=d.id
+                     AND a.status='OFFERED' AND a.offer_expires_at > now()) AS "pendingOfferCount",
+                   COALESCE((SELECT string_agg(s.name || ' (' || r.minimum_proficiency || ')', ', ' ORDER BY s.name)
+                     FROM shift_demand_required_skills r JOIN skills s ON s.id=r.skill_id
+                     WHERE r.shift_demand_id=d.id), '') AS "requiredSkills"
+            FROM shift_demands d
+            JOIN employer_accounts e ON e.id=d.employer_id
+            JOIN employer_locations l ON l.id=d.location_id
+            WHERE d.tenant_id = ? ORDER BY d.starts_at DESC LIMIT 500
+            """, tenantId));
+        return result;
+    }
+
     @Transactional
     public Map<String, Object> create(Authentication auth, UUID tenantId, ShiftDemandInput input) {
         UUID actorId = access.requireRole(auth, tenantId, "OWNER", "ADMIN", "MANAGER", "RECRUITER");
