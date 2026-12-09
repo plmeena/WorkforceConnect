@@ -23,7 +23,7 @@ Options:
 
 Default behavior validates prerequisites, creates missing local environment
 files from committed examples, and installs frontend npm dependencies.
-No Okta apps, users, secrets, cloud resources, or production settings are created.
+No Google OAuth clients, users, secrets, cloud resources, or production settings are created.
 USAGE
 }
 
@@ -112,7 +112,7 @@ copy_env_if_missing() {
     log "Keeping existing $target"
   elif [[ -f "$example" ]]; then
     cp "$example" "$target"
-    log "Created $target from example; edit it with your local Okta/app values."
+    log "Created $target from example; edit it with your local Google OIDC / app values."
   else
     warn "No template found at $example; skipped $target"
   fi
@@ -123,15 +123,19 @@ if [[ "$PREPARE" == true ]]; then
   copy_env_if_missing "$ROOT_DIR/frontend/worker-mobile/.env.example" "$ROOT_DIR/frontend/worker-mobile/.env"
   if [[ ! -f "$ROOT_DIR/backend/.env" ]]; then
     cat > "$ROOT_DIR/backend/.env" <<'ENV'
-# Local development only. Set these to your Okta custom authorization server.
-OIDC_ISSUER_URI=
-OIDC_AUDIENCE=api://default
+# Hosted browser sign-in only; local-profile development does not need Google credentials.
+GOOGLE_OIDC_CLIENT_ID=
+GOOGLE_OIDC_CLIENT_SECRET=
+OIDC_REDIRECT_URI=http://localhost:8080/login/oauth2/code/google
+WORKFORCECONNECT_WEB_BASE_URL=http://localhost:3000
+SESSION_COOKIE_SECURE=false
+# Optional JWT API issuer for native clients; Google does not issue API JWT access tokens.
 DATABASE_URL=jdbc:postgresql://localhost:5432/workforceconnect
 DATABASE_USERNAME=workforceconnect
 DATABASE_PASSWORD=workforceconnect
 CORS_ALLOWED_ORIGINS=http://localhost:3000
 ENV
-    log "Created backend/.env with local database and Okta placeholders."
+    log "Created backend/.env with local database and Google OIDC placeholders."
   else
     log "Keeping existing backend/.env"
   fi
@@ -166,18 +170,17 @@ cat <<'NEXT'
 Setup checks finished.
 
 Next steps:
-  1. Edit frontend/employer-portal/.env.local and frontend/worker-mobile/.env.
-  2. Set the same Okta custom authorization-server issuer and API audience in both.
-  3. Set backend OIDC_ISSUER_URI and OIDC_AUDIENCE in your shell (or source backend/.env).
-  4. Start PostgreSQL: docker compose -f infrastructure/docker-compose.yml up -d postgres
-  5. Start API: cd backend && mvn spring-boot:run
-  6. Start employer portal: cd frontend/employer-portal && npm run dev
-  7. Start worker app: cd frontend/worker-mobile && npx expo start
+  1. For local development, start the backend with SPRING_PROFILES_ACTIVE=local.
+  2. Start PostgreSQL: docker compose -f infrastructure/docker-compose.yml up -d postgres
+  3. Start API: cd backend && SPRING_PROFILES_ACTIVE=local mvn spring-boot:run
+  4. Start employer portal: cd frontend/employer-portal && npm run dev
+  5. For hosted web sign-in, configure GOOGLE_OIDC_CLIENT_ID and GOOGLE_OIDC_CLIENT_SECRET in backend/.env.
+  6. The worker mobile starter requires a JWT API token provider; Google native token exchange is a follow-up.
 
 Local API: http://localhost:8080
 Employer portal: http://localhost:3000
 
 The mobile app must use a reachable API URL (not localhost when testing on a
 physical phone); use your Mac's LAN IP and ensure macOS firewall/network rules allow it.
-Okta callback/redirect URIs must exactly match those registered in the Okta Admin Console.
+Google OAuth callback URI must exactly match the one registered in Google Cloud Console.
 NEXT
