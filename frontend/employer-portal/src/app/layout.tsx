@@ -4,8 +4,8 @@ import SessionProvider from "../components/SessionProvider";
 import LocalAssumeBanner from "../components/LocalAssumeBanner";
 
 export const metadata: Metadata = {
-  title: "WorkforceConnect",
-  description: "Hourly workforce availability, matching and scheduling"
+  title: "WorkAnyTime | WorkforceConnect",
+  description: "WorkAnyTime, powered by WorkforceConnect — flexible workforce availability, matching and shift scheduling."
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
