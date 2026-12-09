@@ -1,5 +1,6 @@
 server:
   port: ${PORT:8080}
+  forward-headers-strategy: framework
   shutdown: graceful
   servlet:
     session:
@@ -8,6 +9,7 @@ server:
         http-only: true
         same-site: lax
         secure: ${SESSION_COOKIE_SECURE:false}
+        domain: ${SERVER_SERVLET_SESSION_COOKIE_DOMAIN:}
 spring:
   application:
     name: workforceconnect-backend
