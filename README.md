@@ -49,7 +49,7 @@ WorkAnyTime (WAT), powered by WorkforceConnect, connects organizations that need
 
 ## Local development
 
-- [macOS development environment setup](scripts/dev/README.md) — bootstrap Java 25, Node.js, Docker, PostgreSQL, Git/GitHub, VS Code and Okta app configuration.
+- [macOS development environment setup](scripts/dev/README.md) — bootstrap Java 25, Node.js, Docker, PostgreSQL, Git/GitHub, VS Code and local Google OIDC configuration.
 - [Public WorkAnyTime website](frontend/marketing-site/README.md) — local development and static build.
 - [Public website deployment guide](docs/deployment/workanytime-public-site.md) — AWS Amplify Hosting and Cloudflare custom-domain steps.
 
@@ -69,4 +69,4 @@ WorkAnyTime (WAT), powered by WorkforceConnect, connects organizations that need
 4. [Delivery plan](docs/roadmap/initial-delivery-plan.md)
 5. [Contribution guide](CONTRIBUTING.md)
 
-**Status:** Backend vertical slices through notifications/integrations are implemented. The public WorkAnyTime marketing site is a separate Next.js static-export app. The employer/worker portal, server-side OIDC/BFF integration, staffing snapshot, initial shift calendar, Expo worker mobile starter and Playwright browser tests are committed. Okta is the selected identity provider; provider-specific environment templates, setup guidance and API issuer/audience validation are committed. Actual Okta tenant/app provisioning and live sign-in verification, persisted calendar listing, mobile refresh-token rotation, native push and production readiness gates remain. No license has been selected; all rights reserved by default.
+**Status:** Backend vertical slices through notifications/integrations are implemented. The public WorkAnyTime marketing site is a separate Next.js static-export app. The employer/worker portal, server-side OIDC/BFF integration, staffing snapshot, initial shift calendar, Expo worker mobile starter and Playwright browser tests are committed. The unified web portal uses Spring Security OAuth2 Client with Google OIDC and a server-side session. Google Cloud OAuth client provisioning, credentials and live sign-in verification remain deployment steps. The native worker app still needs a first-party API token-exchange flow before Google native sign-in; Google ID tokens must not be used as API bearer tokens. No license has been selected; all rights reserved by default.
