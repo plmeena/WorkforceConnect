@@ -20,7 +20,9 @@ export async function GET(request: NextRequest) {
   if (!enabled) return unavailable();
   const userId = request.cookies.get("wc-local-assumed-user")?.value;
   const label = request.cookies.get("wc-local-assumed-label")?.value;
-  return NextResponse.json({ active: Boolean(userId), userId: userId ?? null, label: label ?? null },
+  const contextType = request.cookies.get("wc-local-assumed-context")?.value;
+  const tenantId = request.cookies.get("wc-local-assumed-tenant")?.value;
+  return NextResponse.json({ active: Boolean(userId), userId: userId ?? null, label: label ?? null, contextType: contextType ?? null, tenantId: tenantId ?? null },
     { headers: { "Cache-Control": "no-store" } });
 }
 
@@ -57,6 +59,12 @@ export async function POST(request: NextRequest) {
     result.cookies.set("wc-local-assumed-label", label, {
       httpOnly: true, sameSite: "strict", secure: false, path: "/", maxAge: 30 * 60
     });
+    result.cookies.set("wc-local-assumed-context", target.contextType, {
+      httpOnly: true, sameSite: "strict", secure: false, path: "/", maxAge: 30 * 60
+    });
+    if (target.tenantId) result.cookies.set("wc-local-assumed-tenant", target.tenantId, {
+      httpOnly: true, sameSite: "strict", secure: false, path: "/", maxAge: 30 * 60
+    });
     return result;
   } catch {
     return NextResponse.json({ message: "Unable to verify the selected identity against the local backend." }, { status: 502 });
@@ -69,5 +77,7 @@ export async function DELETE(request: NextRequest) {
   const result = NextResponse.json({ active: false }, { headers: { "Cache-Control": "no-store" } });
   result.cookies.set("wc-local-assumed-user", "", { httpOnly: true, sameSite: "strict", secure: false, path: "/", maxAge: 0 });
   result.cookies.set("wc-local-assumed-label", "", { httpOnly: true, sameSite: "strict", secure: false, path: "/", maxAge: 0 });
+  result.cookies.set("wc-local-assumed-context", "", { httpOnly: true, sameSite: "strict", secure: false, path: "/", maxAge: 0 });
+  result.cookies.set("wc-local-assumed-tenant", "", { httpOnly: true, sameSite: "strict", secure: false, path: "/", maxAge: 0 });
   return result;
 }
