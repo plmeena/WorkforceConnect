@@ -8,5 +8,6 @@ export async function GET() {
   if (!apiBase) {
     return NextResponse.json({ message: "WORKFORCECONNECT_API_BASE_URL is not configured" }, { status: 503 });
   }
-  return NextResponse.redirect(new URL("/oauth2/authorization/google", apiBase));
+  const publicApiBase = process.env.WORKFORCECONNECT_PUBLIC_API_URL || apiBase;
+  return NextResponse.redirect(new URL("/oauth2/authorization/google", publicApiBase));
 }
