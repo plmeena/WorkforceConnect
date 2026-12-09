@@ -2,7 +2,7 @@
   "name": "workanytime-marketing-site",
   "deploy": {
     "install": "npm install",
-    "build": "npm run build",
-    "output_directory": "out"
+    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    "output_directory": ".amplify"
   }
 }
