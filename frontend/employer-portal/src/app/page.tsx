@@ -16,7 +16,7 @@ const initialNotice: Notice = { kind: "info", text: "Connect to your WorkforceCo
 const localAuthEnabled = process.env.NEXT_PUBLIC_WORKFORCECONNECT_LOCAL_AUTH_BYPASS === "true";
 
 export default function Home() {
-  const [mode, setMode] = useState<"employer" | "worker" | "admin">("employer");
+  const [mode, setMode] = useState<"employer" | "admin">("employer");
   const { status: authStatus } = useSession();
   const [notice, setNotice] = useState<Notice>(initialNotice);
   const [busy, setBusy] = useState(false);
@@ -54,10 +54,10 @@ export default function Home() {
         sessionStorage.removeItem("wc-employer-id");
         sessionStorage.removeItem("wc-location-id");
         setAssumedContext(assumed);
-        setMode(assumed.contextType === "WORKER" ? "worker" : "employer");
+        if (assumed.contextType === "EMPLOYER") setMode("employer");
         try {
           if (assumed.contextType === "EMPLOYER" && assumed.tenantId) await hydrateEmployerWorkspace(assumed.tenantId);
-          if (assumed.contextType === "WORKER") await hydrateWorkerWorkspace();
+          
         } catch (error) {
           const message = error && typeof error === "object" && "message" in error
             ? String((error as {message:unknown}).message) : "Unable to load the selected account workspace.";
@@ -251,7 +251,6 @@ export default function Home() {
       <nav className="tabs" aria-label="Workspace">
         {assumedContext?.active ? <span className="pill">{assumedContext.contextType === "WORKER" ? "Worker test workspace" : "Employer test workspace"} · Existing account data</span> : <>
           <button className={mode === "employer" ? "tab active" : "tab"} onClick={() => setMode("employer")}>Employer workspace</button>
-          <button className={mode === "worker" ? "tab active" : "tab"} onClick={() => setMode("worker")}>Worker workspace</button>
           <button className={mode === "admin" ? "tab active" : "tab"} onClick={() => setMode("admin")}>Platform admin</button>
         </>}
       </nav>
@@ -339,56 +338,6 @@ export default function Home() {
           {matches && <article className="panel results"><div className="section-heading"><div><p className="eyebrow">DETERMINISTIC MATCHING</p><h3>{matches.eligibleWorkerCount ?? matches.candidates?.length ?? 0} eligible workers</h3></div><span className="pill">Employer controlled</span></div><p className="subtle">Candidates are filtered by required skills, availability and active assignment conflicts. Offers are sent only after an employer action.</p>
             {(matches.candidates ?? []).map((candidate, index) => <div className="candidate" key={String(candidate.workerId ?? index)}><div><strong>{String(candidate.displayName ?? "Eligible worker")}</strong><p>{Array.isArray(candidate.reasons) ? candidate.reasons.join(" · ") : "Eligibility checks passed"}</p></div><div className="candidate-action"><b>{String(candidate.matchScore ?? "—")}/100</b><button className="button button-small" onClick={() => sendOffer(String(candidate.workerId))} disabled={busy}>Send offer</button></div></div>)}
           </article>}
-        </section>
-      ) : (
-        <section className="workspace">
-          <div className="section-heading"><div><p className="eyebrow">WORKER EXPERIENCE</p><h2>Make your availability visible</h2></div><span className="pill">Worker workspace</span></div>
-          <div className="grid">
-            <article className="panel">
-              <Step number="01" title="Your worker profile" description="Keep your contact and travel preferences current." />
-              <form className="form-stack" onSubmit={saveProfile}>
-                <div className="two-fields"><Field label="First name" value={profile.givenName} onChange={v => setProfile(p => ({ ...p, givenName: v }))} /><Field label="Last name" value={profile.familyName} onChange={v => setProfile(p => ({ ...p, familyName: v }))} /></div>
-                <Field label="Phone (E.164)" value={profile.phoneE164} onChange={v => setProfile(p => ({ ...p, phoneE164: v }))} placeholder="+12145550123" />
-                <div className="two-fields"><Field label="Home ZIP / postal code" value={profile.homePostalCode} onChange={v => setProfile(p => ({ ...p, homePostalCode: v }))} /><Field label="Travel distance (km)" type="number" value={profile.preferredTravelDistanceKm} onChange={v => setProfile(p => ({ ...p, preferredTravelDistanceKm: v }))} /></div>
-                <button className="button" disabled={!configured || busy}>Save worker profile</button>
-              </form>
-            </article>
-            <article className="panel">
-              <Step number="02" title="Skills and experience" description="Choose skills from the shared retail and restaurant taxonomy." />
-              <SkillPicker skills={skills} selected={workerSkills} onToggle={code => setWorkerSkills(old => old.includes(code) ? old.filter(x => x !== code) : [...old, code])} onLoad={loadSkills} busy={busy} />
-              <button className="button" disabled={!configured || !workerSkills.length || busy} onClick={saveSkills}>Save my skills</button>
-              <p className="hint">Skills are self-declared until an employer or authorized process verifies them.</p>
-            </article>
-            <article className="panel">
-              <Step number="03" title="Weekly availability" description="Availability uses local time and an IANA time zone." />
-              <form className="form-stack" onSubmit={saveAvailability}>
-                <label className="field"><span>Day of week</span><select value={availabilityDay} onChange={e => setAvailabilityDay(e.target.value)}><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="7">Sunday</option></select></label>
-                <div className="two-fields"><Field label="Start time" name="startTime" type="time" defaultValue="09:00" required /><Field label="End time" name="endTime" type="time" defaultValue="17:00" required /></div>
-                <Field label="IANA time zone" name="timezone" defaultValue="America/Chicago" required />
-                <Field label="Effective from" name="effectiveFrom" type="date" required />
-                <button className="button" disabled={!configured || busy}>Save availability</button>
-              </form>
-            </article>
-            <article className="panel">
-              <Step number="04" title="Marketplace and offers" description="You control whether employers can discover your profile." />
-              <div className="button-row"><button className="button" disabled={!configured || busy} onClick={() => setVisibility(true)}>Make me discoverable</button><button className="button button-secondary" disabled={!configured || busy} onClick={() => setVisibility(false)}>Pause discovery</button></div>
-              <div className="divider" />
-              <button className="button button-secondary" disabled={!configured || busy} onClick={loadOffers}>Refresh my shift offers</button>
-              {offers.map((offer, index) => <div className="offer" key={String(offer.offerId ?? index)}><div><strong>{String(offer.roleTitle ?? offer.shiftTitle ?? "Shift offer")}</strong><p>{String(offer.employerName??"Employer")} · {String(offer.locationName??"Location")}</p><p>{formatShiftRange(String(offer.startsAt??""),String(offer.endsAt??""),String(offer.timezone??"UTC"))} · {String(offer.status ?? "PENDING")}</p><p>{offer.hourlyPayAmount==null?"Pay not set":String(offer.currencyCode??"USD")+" "+String(offer.hourlyPayAmount)+"/hr"}</p></div>{String(offer.status)==="OFFERED"&&<div className="button-row"><button className="button button-small" disabled={busy} onClick={() => respondOffer(String(offer.offerId), true)}>Accept</button><button className="button button-small button-secondary" disabled={busy} onClick={() => respondOffer(String(offer.offerId), false)}>Decline</button></div>}</div>)}
-            </article>
-          </div>
-          <article className="panel shift-details-card worker-shift-details">
-            <div className="section-heading"><div><p className="eyebrow">MY WORK</p><h3>Shift details & history</h3></div><span className="pill">{workerAssignments.length} assignments</span></div>
-            {workerAssignments.length===0 ? <p className="hint">No shift assignments yet. New offers and confirmed shifts will appear here.</p> :
-              <div className="shift-detail-list">{workerAssignments.map((shift,index)=><div className="shift-detail" key={String(shift.assignmentId??index)}>
-                <div className="shift-detail-top"><strong>{String(shift.roleTitle??"Shift")}</strong><span className="status">{String(shift.assignmentStatus??"—")}</span></div>
-                <p>{String(shift.employerName??"Employer")} · {String(shift.locationName??"Location")}</p>
-                <p>{formatShiftRange(String(shift.startsAt??""),String(shift.endsAt??""),String(shift.timezone??"UTC"))}</p>
-                <div className="shift-detail-meta"><span>{shift.hourlyPayAmount==null?"Pay not set":String(shift.currencyCode??"USD")+" "+String(shift.hourlyPayAmount)+"/hr"}</span><span>{shift.attendanceStatus?"Time: "+String(shift.attendanceStatus):"Attendance not started"}</span><span>{shift.workedMinutes==null?"":String(shift.workedMinutes)+" worked minutes"}</span><span>{shift.overtimeMinutes==null?"":String(shift.overtimeMinutes)+" overtime minutes"}</span></div>
-                {typeof shift.description==="string"&&shift.description.length>0&&<p className="subtle">{shift.description}</p>}
-              </div>)}</div>}
-            <div className="availability-summary"><strong>Saved weekly availability</strong>{workerAvailability.length===0?<p className="hint">No recurring availability rules saved.</p>:workerAvailability.map((rule,index)=><span key={String(rule.id??index)}>Day {String(rule.isoWeekday)} · {String(rule.startTime)}–{String(rule.endTime)} · {String(rule.timezone)}</span>)}</div>
-          </article>
         </section>
       )}
       <footer><span>WorkAnyTime <span className="subtle">· powered by WorkforceConnect</span></span><span>Deterministic eligibility · Human-controlled decisions · Tenant-aware APIs</span></footer>
