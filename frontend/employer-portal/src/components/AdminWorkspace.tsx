@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 
 type Row = Record<string, unknown>;
 type Section = "overview" | "tenants" | "employers" | "locations" | "workers" | "shifts";
+type DetailKind = Exclude<Section,"overview">;
 const sections: Array<{id:Section;label:string}> = [
   {id:"overview",label:"Overview"},{id:"tenants",label:"Organizations"},
   {id:"employers",label:"Employers"},{id:"locations",label:"Locations"},
@@ -32,6 +33,8 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
   const [workerFirstName,setWorkerFirstName]=useState("");
   const [workerLastName,setWorkerLastName]=useState("");
   const [filter,setFilter]=useState("");
+  const [detail,setDetail]=useState<{kind:DetailKind;id:string;data:Row}|null>(null);
+  const [detailLoading,setDetailLoading]=useState(false);
 
   async function load() {
     setLoading(true);
@@ -43,6 +46,12 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
   }
   useEffect(()=>{void load();},[section]);
 
+  async function openDetail(kind:DetailKind,id:string) {
+    setDetail({kind,id,data:{}});setDetailLoading(true);
+    try { const data=await api<Row>(`/api/v1/admin/${kind}/${id}/workspace`);setDetail({kind,id,data}); }
+    catch(err) {setDetail(null);onNotice(err instanceof Error?err.message:"Unable to load workspace detail","error");}
+    finally {setDetailLoading(false);}
+  }
   async function createTenant(e:FormEvent) {
     e.preventDefault();
     try {
@@ -105,6 +114,36 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
     ["Organizations","tenantCount"],["Employers","employerCount"],["Locations","locationCount"],
     ["Workers","workerCount"],["Active workers","activeWorkerCount"],["Shift demands","shiftDemandCount"]
   ];
+  const detailCollections:Record<DetailKind,Array<{title:string;key:string;columns:Array<[string,string]>;child?:DetailKind;childId?:string}>>={
+    tenants:[
+      {title:"Employer accounts",key:"employers",columns:[["Employer","displayName"],["Legal name","legalName"],["Locations","locationCount"],["Status","status"]],child:"employers"},
+      {title:"Work locations",key:"locations",columns:[["Location","name"],["Employer","employerName"],["City","city"],["Timezone","timezone"],["Status","status"]],child:"locations"},
+      {title:"Shift demand",key:"shifts",columns:[["Role","roleTitle"],["Employer","employerName"],["Location","locationName"],["Starts","startsAt"],["Headcount","headcount"],["Status","status"]],child:"shifts"}],
+    employers:[
+      {title:"Locations",key:"locations",columns:[["Location","name"],["City","city"],["Region","region"],["Timezone","timezone"],["Status","status"]],child:"locations"},
+      {title:"Shift demand",key:"shifts",columns:[["Role","roleTitle"],["Location","locationName"],["Starts","startsAt"],["Headcount","headcount"],["Status","status"]],child:"shifts"}],
+    locations:[{title:"Shift demand",key:"shifts",columns:[["Role","roleTitle"],["Starts","startsAt"],["Headcount","headcount"],["Assignments","assignmentCount"],["Status","status"]],child:"shifts"}],
+    workers:[
+      {title:"Skills & qualifications",key:"skills",columns:[["Skill","name"],["Category","category"],["Proficiency","proficiency"],["Verification","verificationStatus"]]},
+      {title:"Weekly availability",key:"availability",columns:[["Weekday","isoWeekday"],["From","startTime"],["To","endTime"],["Timezone","timezone"],["Status","status"]]},
+      {title:"Availability exceptions",key:"exceptions",columns:[["Date","localDate"],["From","startTime"],["To","endTime"],["Type","exceptionType"],["Note","note"]]},
+      {title:"Shift assignments",key:"assignments",columns:[["Role","roleTitle"],["Employer","employerName"],["Location","locationName"],["Starts","startsAt"],["Status","status"]],child:"shifts",childId:"shiftDemandId"},
+      {title:"Timesheets",key:"timesheets",columns:[["Role","roleTitle"],["Employer","employerName"],["Status","status"],["Worked min","workedMinutes"],["Regular min","regularMinutes"],["Overtime min","overtimeMinutes"],["Gross pay","totalPay"]]}],
+    shifts:[
+      {title:"Required skills",key:"requiredSkills",columns:[["Skill","name"],["Category","category"],["Minimum proficiency","minimumProficiency"],["Required","required"]]},
+      {title:"Worker assignments",key:"assignments",columns:[["Worker","workerName"],["Email","email"],["Status","status"],["Starts","startsAt"],["Offer expires","offerExpiresAt"]],child:"workers",childId:"workerId"},
+      {title:"Timesheets & attendance",key:"timesheets",columns:[["Worker","workerName"],["Status","status"],["Clock in","clockedInAt"],["Clock out","clockedOutAt"],["Worked min","workedMinutes"],["Overtime min","overtimeMinutes"],["Gross pay","totalPay"]]}]
+  };
+  function renderCollection(group:{title:string;key:string;columns:Array<[string,string]>;child?:DetailKind;childId?:string}) {
+    const list=Array.isArray(detail?.data[group.key])?detail.data[group.key] as Row[]:[];
+    return <section className="admin-detail-section" key={group.key}>
+      <div className="admin-detail-section-heading"><h3>{group.title}</h3><span>{list.length}</span></div>
+      {list.length===0?<p className="admin-detail-empty">No {group.title.toLowerCase()} found.</p>:
+      <div className="admin-table-wrap"><table className="admin-table"><thead><tr>{group.columns.map(([label])=><th key={label}>{label}</th>)}{group.child&&<th>Workspace</th>}</tr></thead><tbody>
+      {list.map((item,i)=><tr key={String(item.id??i)}>{group.columns.map(([label,key])=><td key={key}>{item[key]===null||item[key]===undefined?"—":typeof item[key]==="boolean"?(item[key]?"Yes":"No"):String(item[key])}</td>)}{group.child&&<td><button className="text-button" onClick={()=>void openDetail(group.child!,String(item[group.childId??"id"]??item.id))}>Open →</button></td>}</tr>)}
+      </tbody></table></div>}
+    </section>;
+  }
   const columns:Record<Exclude<Section,"overview">,Array<[string,string]>>={
     tenants:[["Organization","name"],["Slug","slug"],["Employers","employerCount"],["Locations","locationCount"],["Status","status"]],
     employers:[["Employer","displayName"],["Legal name","legalName"],["Organization","tenantName"],["Locations","locationCount"],["Status","status"]],
@@ -112,13 +151,21 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
     workers:[["Worker","displayName"],["Email","email"],["Phone","phoneE164"],["Skills","skills"],["Availability","availability"],["ZIP","homePostalCode"],["Marketplace","marketplaceVisible"],["Status","status"]],
     shifts:[["Role","roleTitle"],["Employer","employerName"],["Organization","tenantName"],["Starts","startsAt"],["Headcount","headcount"],["Status","status"]]
   };
+  const detailRecord=(detail?.data.record??{}) as Row;
+  const detailTitle=String(detailRecord.displayName??detailRecord.name??detailRecord.roleTitle??detailRecord.givenName??titles[detail?.kind??section]);
   return <section className="admin-workspace">
     <aside className="admin-nav"><div className="admin-nav-title">PLATFORM CONTROL</div>{sections.map(s=><button key={s.id} className={section===s.id?"admin-nav-item selected":"admin-nav-item"} onClick={()=>setSection(s.id)}><span>{s.label}</span>{section===s.id&&<b>›</b>}</button>)}
       <div className="admin-nav-foot">Restricted administrator access</div>
     </aside>
     <div className="admin-main">
-      <div className="admin-heading"><div><p className="eyebrow">WORKFORCECONNECT / ADMIN</p><h2>{titles[section]}</h2><p className="subtle">Cross-tenant platform operations and lifecycle management.</p></div><button className="button button-secondary button-small" onClick={()=>void load()} disabled={loading}>↻ Refresh</button></div>
-      {section==="overview"?<>
+      <div className="admin-heading"><div><p className="eyebrow">WORKFORCECONNECT / ADMIN{detail?" / WORKSPACE":""}</p><h2>{detail?detailTitle:titles[section]}</h2><p className="subtle">{detail?"Detailed record, relationships and activity.":"Cross-tenant platform operations and lifecycle management."}</p></div><div className="admin-heading-actions">{detail&&<button className="button button-secondary button-small" onClick={()=>setDetail(null)}>← Back to directory</button>}<button className="button button-secondary button-small" onClick={()=>detail?void openDetail(detail.kind,detail.id):void load()} disabled={loading||detailLoading}>↻ Refresh</button></div></div>
+      {detail?detailLoading?<div className="admin-detail-loading">Loading workspace details…</div>:<div className="admin-detail-view">
+        <div className="admin-breadcrumb"><button onClick={()=>setDetail(null)}>Admin</button><span>›</span><button onClick={()=>setDetail(null)}>{titles[detail.kind]}</button><span>›</span><strong>{detailTitle}</strong></div>
+        <div className="admin-detail-hero"><div><span className="eyebrow">{detail.kind.toUpperCase()} WORKSPACE</span><h3>{detailTitle}</h3><p>{String(detailRecord.email??detailRecord.tenantName??detailRecord.employerName??"Platform-wide record detail")}</p></div><span className={`admin-status-pill status-${String(detailRecord.status??"unknown").toLowerCase()}`}>{String(detailRecord.status??"DETAIL")}</span></div>
+        <div className="admin-detail-facts">{Object.entries(detailRecord).filter(([k,v])=>!["id","tenantId","employerId","locationId","userId"].includes(k)&&v!==null&&v!==undefined).map(([k,v])=><div key={k}><span>{k.replace(/([A-Z])/g," $1").replace(/^./,x=>x.toUpperCase())}</span><strong>{typeof v==="boolean"?(v?"Yes":"No"):String(v)}</strong></div>)}</div>
+        {detail.kind==="tenants"&&detail.data.counts&&<div className="admin-detail-counts">{Object.entries(detail.data.counts as Row).map(([k,v])=><div key={k}><strong>{String(v)}</strong><span>{k}</span></div>)}</div>}
+        {detailCollections[detail.kind].map(renderCollection)}
+      </div>:section==="overview"?<>
         <div className="admin-metrics">{metrics.map(([label,key])=><article className="admin-metric" key={key}><span>{label}</span><strong>{summary[key]===undefined?"—":String(summary[key])}</strong></article>)}</div>
         <div className="admin-callout"><strong>Platform-wide visibility</strong><p>Browse every organization, employer, location, worker profile and shift demand. Administrative changes are recorded in the audit trail. Deletion deactivates records rather than removing historical data.</p></div>
         <div className="admin-quick-links">{sections.slice(1).map(s=><button key={s.id} onClick={()=>setSection(s.id)}>{s.label}<span>Open directory →</span></button>)}</div>
