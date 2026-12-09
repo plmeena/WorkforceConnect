@@ -357,3 +357,83 @@ footer { padding-top: 22px; }
   .shell.is-authenticated .connection .status { font-size:9px; padding:4px 7px; }
   .shell.is-authenticated .connection-form .button { font-size:10px; min-height:27px; }
 }
+
+
+/* Shared employer and worker shift planner */
+.shift-planner { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(270px,.8fr); gap:12px; margin:12px 0 18px; align-items:start; }
+.planner-summary { grid-column:1/-1; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+.planner-summary-card { min-width:0; display:flex; flex-direction:column; gap:4px; padding:13px 14px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+.planner-summary-card span { color:var(--muted); font-size:10px; font-weight:650; }
+.planner-summary-card strong { font-size:24px; letter-spacing:-.7px; line-height:1.1; }
+.planner-summary-card small { color:var(--muted); font-size:9px; }
+.planner-calendar,.planner-detail { min-width:0; }
+.planner-toolbar,.planner-detail-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
+.planner-toolbar h3,.planner-detail-heading h3 { margin:3px 0 0; font-size:16px; }
+.planner-controls { display:flex; align-items:center; gap:5px; }
+.planner-controls > button { width:29px; height:29px; border:1px solid var(--line); border-radius:7px; background:#fff; color:var(--ink); font-size:17px; cursor:pointer; }
+.planner-controls > .planner-today { width:auto; padding:0 9px; font-size:10px; font-weight:700; }
+.planner-view-switch { display:flex; border:1px solid var(--line); border-radius:7px; padding:2px; background:#f7f9fb; }
+.planner-view-switch button { border:0; border-radius:5px; padding:5px 8px; color:var(--muted); background:transparent; font-size:10px; cursor:pointer; }
+.planner-view-switch button.selected { background:#fff; color:var(--teal-dark); box-shadow:0 1px 3px rgba(20,40,60,.12); font-weight:750; }
+.planner-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
+.planner-weekday { padding:5px 2px; text-align:center; color:var(--muted); font-size:9px; font-weight:750; }
+.planner-day { min-width:0; min-height:94px; padding:5px; border:1px solid #edf0f4; border-radius:7px; background:#fbfcfd; overflow:hidden; }
+.planner-week .planner-day { min-height:210px; }
+.planner-day-empty { background:transparent; border-color:transparent; }
+.planner-day-today { border-color:#77bdb6; background:#f2faf9; }
+.planner-day-number { margin-bottom:4px; color:#526174; font-size:10px; font-weight:750; }
+.planner-day-today .planner-day-number { color:var(--teal-dark); }
+.planner-events { display:flex; flex-direction:column; gap:3px; }
+.planner-event { display:flex; flex-direction:column; align-items:flex-start; gap:1px; width:100%; min-width:0; padding:4px 5px; border:0; border-left:3px solid #7d91a8; border-radius:4px; background:#edf1f5; color:#34465c; text-align:left; cursor:pointer; }
+.planner-event span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:9px; font-weight:700; }
+.planner-event small { font-size:8px; opacity:.8; }
+.planner-event.status-open { border-left-color:#15956b; background:#e8f6ef; color:#176346; }
+.planner-event.status-filled,.planner-event.status-confirmed { border-left-color:#2679bb; background:#eaf3fb; color:#245b88; }
+.planner-event.status-draft { border-left-color:#a2aab4; background:#f0f2f4; color:#586575; }
+.planner-event.status-offered { border-left-color:#c58b27; background:#fff5df; color:#825b16; }
+.planner-event.status-completed { border-left-color:#6c7b8d; background:#edf0f3; color:#4c5c6d; }
+.planner-event.is-selected { outline:2px solid var(--teal); outline-offset:1px; }
+.planner-more { padding:2px 4px; color:var(--muted); font-size:8px; }
+.planner-legend { display:flex; flex-wrap:wrap; gap:12px; margin-top:10px; color:var(--muted); font-size:9px; }
+.planner-legend span { display:flex; align-items:center; gap:5px; }
+.legend-dot { width:7px; height:7px; display:inline-block; border-radius:50%; background:#a2aab4; }
+.legend-dot.open,.legend-dot.confirmed { background:#15956b; }
+.legend-dot.filled { background:#2679bb; }
+.legend-dot.offered { background:#c58b27; }
+.legend-dot.completed { background:#6c7b8d; }
+.planner-detail { position:sticky; top:132px; }
+.planner-status { flex:none; border-radius:20px; padding:5px 9px; background:#edf1f5; color:#526174; font-size:9px; font-weight:800; }
+.planner-status.status-open,.planner-status.status-confirmed,.planner-status.status-filled { background:#e5f5ee; color:#18744f; }
+.planner-status.status-offered { background:#fff3df; color:#98620b; }
+.planner-status.status-cancelled,.planner-status.status-declined,.planner-status.status-expired { background:#fbeaea; color:#a23b3b; }
+.planner-detail-time { margin:0 0 12px; color:var(--ink); font-size:12px; font-weight:700; }
+.planner-detail-time span { color:var(--muted); font-size:10px; font-weight:500; }
+.planner-detail-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.planner-detail-facts > div { display:flex; flex-direction:column; gap:4px; min-width:0; padding:9px; border:1px solid var(--line); border-radius:8px; background:#fbfcfd; }
+.planner-detail-facts span { color:var(--muted); font-size:9px; }
+.planner-detail-facts strong { overflow-wrap:anywhere; font-size:10px; }
+.planner-description { margin:10px 0 0; color:var(--muted); font-size:10px; line-height:1.5; }
+.planner-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:13px; }
+.planner-confirmed-note { color:#18744f; font-size:10px; font-weight:700; }
+.employer-staffing-snapshot { margin:12px 0 0; }
+.worker-availability-panel { margin-top:12px; }
+.worker-availability-panel .availability-summary { margin-top:0; padding-top:0; border:0; }
+@media(max-width:980px) {
+  .shift-planner { grid-template-columns:1fr; }
+  .planner-detail { position:static; }
+  .planner-week .planner-day { min-height:150px; }
+}
+@media(max-width:680px) {
+  .planner-summary { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .planner-summary-card { padding:10px; }
+  .planner-summary-card strong { font-size:21px; }
+  .planner-toolbar { align-items:flex-start; flex-direction:column; }
+  .planner-controls { width:100%; justify-content:flex-end; }
+  .planner-grid { gap:3px; }
+  .planner-day { min-height:72px; padding:3px; }
+  .planner-week .planner-day { min-height:112px; }
+  .planner-event { padding:3px; }
+  .planner-event span { font-size:8px; }
+  .planner-event small { font-size:7px; }
+  .planner-detail-facts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import AuthControls from "../components/AuthControls";
 import AdminWorkspace from "../components/AdminWorkspace";
+import ShiftPlanner from "../components/ShiftPlanner";
 import { api, recordId } from "../lib/api";
 
 type Skill = { code?: string; skillCode?: string; name?: string; category?: string };
@@ -29,7 +30,6 @@ export default function Home() {
   const [demandId, setDemandId] = useState("");
   const [matches, setMatches] = useState<MatchResult | null>(null);
   const [staffing, setStaffing] = useState<Record<string, unknown> | null>(null);
-  const [calendarShifts, setCalendarShifts] = useState<CalendarShift[]>([]);
   const [employerShifts, setEmployerShifts] = useState<CalendarShift[]>([]);
   const [employerWorkspaceInfo, setEmployerWorkspaceInfo] = useState<{tenant?:Record<string,unknown>;employers?:Array<Record<string,unknown>>;locations?:Array<Record<string,unknown>>}>({});
   const [workerAssignments, setWorkerAssignments] = useState<Array<Record<string, unknown>>>([]);
@@ -103,6 +103,14 @@ export default function Home() {
         else if (roles.includes("EMPLOYER")) setMode("employer");
         else if (roles.includes("WORKER")) setMode("worker");
         else setMode("employer");
+        const memberships = Array.isArray(context.tenantMemberships) ? context.tenantMemberships as Array<Record<string,unknown>> : [];
+        const workspaceLoads: Promise<void>[] = [];
+        if (roles.includes("EMPLOYER") && memberships[0]?.tenantId) workspaceLoads.push(hydrateEmployerWorkspace(String(memberships[0].tenantId)));
+        if (roles.includes("WORKER")) workspaceLoads.push(hydrateWorkerWorkspace());
+        await Promise.all(workspaceLoads).catch(error => {
+          const message = error && typeof error === "object" && "message" in error ? String((error as {message:unknown}).message) : "Workspace data could not be loaded.";
+          if (!cancelled) setNotice({kind:"error",text:message});
+        });
         setBackendAuthStatus("authenticated");
       } catch {
         if (!cancelled) setBackendAuthStatus("unauthenticated");
@@ -126,6 +134,14 @@ export default function Home() {
         else if (roles.includes("EMPLOYER")) setMode("employer");
         else if (roles.includes("WORKER")) setMode("worker");
         else setMode("employer");
+        const memberships = Array.isArray(context.tenantMemberships) ? context.tenantMemberships as Array<Record<string,unknown>> : [];
+        const workspaceLoads: Promise<void>[] = [];
+        if (roles.includes("EMPLOYER") && memberships[0]?.tenantId) workspaceLoads.push(hydrateEmployerWorkspace(String(memberships[0].tenantId)));
+        if (roles.includes("WORKER")) workspaceLoads.push(hydrateWorkerWorkspace());
+        await Promise.all(workspaceLoads).catch(error => {
+          const message = error && typeof error === "object" && "message" in error ? String((error as {message:unknown}).message) : "Workspace data could not be loaded.";
+          if (!cancelled) setNotice({kind:"error",text:message});
+        });
       } catch (error) {
         if (!cancelled) {
           const message = error && typeof error === "object" && "message" in error
@@ -166,7 +182,6 @@ export default function Home() {
     if(firstLocation?.id){setLocationId(String(firstLocation.id));sessionStorage.setItem("wc-location-id",String(firstLocation.id));}
     const shifts = workspace.shifts ?? [];
     setEmployerShifts(shifts);
-    setCalendarShifts(shifts.map(shift=>({...shift,location:String(shift.locationId??"")})));
     if(shifts.length>0){
       setDemandId(shifts[0].id);
       try {
@@ -241,19 +256,23 @@ export default function Home() {
         timezone, headcount: Number(data.get("headcount")), hourlyPayAmount: Number(data.get("hourlyPayAmount")),
         currencyCode: data.get("currencyCode"), requiredSkills: requiredSkills.map(skillCode => ({ skillCode, minimumProficiency: "BEGINNER", required: true }))
       }) });
-    }, "Draft shift demand created.", value => { const id = recordId(value); if (id) { setDemandId(id); setCalendarShifts(old => [...old, { id, roleTitle: String(data.get("roleTitle")), startsAt: localDateTimeToIso(String(data.get("startsAt")), String(data.get("timezone"))), endsAt: localDateTimeToIso(String(data.get("endsAt")), String(data.get("timezone"))), timezone: String(data.get("timezone")), location: locationId }]); } });
+    }, "Draft shift demand created.", value => { const id = recordId(value); if (id) { setDemandId(id); setEmployerShifts(old => [...old, { id, roleTitle: String(data.get("roleTitle")), startsAt: localDateTimeToIso(String(data.get("startsAt")), String(data.get("timezone"))), endsAt: localDateTimeToIso(String(data.get("endsAt")), String(data.get("timezone"))), timezone: String(data.get("timezone")), location: locationId, locationId, locationName: String(employerWorkspaceInfo.locations?.find(item=>String(item.id)===locationId)?.name??"Selected location"), status: "DRAFT", headcount: Number(data.get("headcount")), hourlyPayAmount: String(data.get("hourlyPayAmount")), currencyCode: String(data.get("currencyCode")) }]); } });
   }
 
   async function publishDemand() {
-    await run(() => api(`/api/v1/tenants/${tenantId}/shift-demands/${demandId}/publish`, { method: "POST" }), "Shift demand published.");
+    await run(() => api(`/api/v1/tenants/${tenantId}/shift-demands/${demandId}/publish`, { method: "POST" }), "Shift demand published.", () => setEmployerShifts(old => old.map(shift => shift.id === demandId ? { ...shift, status: "OPEN" } : shift)));
   }
 
-  async function loadMatches() {
-    await run(() => api<MatchResult>(`/api/v1/tenants/${tenantId}/shift-demands/${demandId}/matches?limit=50`), "Eligible candidates loaded.", setMatches);
+  async function loadMatches(shiftId: string = demandId) {
+    if (!shiftId) return;
+    setDemandId(shiftId);
+    await run(() => api<MatchResult>(`/api/v1/tenants/${tenantId}/shift-demands/${shiftId}/matches?limit=50`), "Eligible candidates loaded.", setMatches);
   }
 
-  async function loadStaffing() {
-    await run(() => api<Record<string, unknown>>(`/api/v1/tenants/${tenantId}/shift-demands/${demandId}/staffing`), "Staffing snapshot refreshed.", setStaffing);
+  async function loadStaffing(shiftId: string = demandId) {
+    if (!shiftId) return;
+    setDemandId(shiftId);
+    await run(() => api<Record<string, unknown>>(`/api/v1/tenants/${tenantId}/shift-demands/${shiftId}/staffing`), "Staffing snapshot refreshed.", setStaffing);
   }
 
   async function sendOffer(worker: string) {
@@ -290,7 +309,11 @@ export default function Home() {
   }
 
   async function respondOffer(id: string, accept: boolean) {
-    await run(() => api(`/api/v1/workers/me/offers/${id}/${accept ? "accept" : "decline"}`, { method: "POST", body: JSON.stringify({}) }), accept ? "Offer accepted." : "Offer declined.", () => loadOffers());
+    await run(() => api(`/api/v1/workers/me/offers/${id}/${accept ? "accept" : "decline"}`, { method: "POST", body: JSON.stringify({}) }), accept ? "Offer accepted." : "Offer declined.", () => {
+      void Promise.all([api<Array<Record<string,unknown>>>("/api/v1/workers/me/assignments"), api<Array<Record<string,unknown>>>("/api/v1/workers/me/offers")])
+        .then(([assignments, workerOffers]) => { setWorkerAssignments(assignments); setOffers(workerOffers); })
+        .catch(() => setNotice({kind:"error",text:"Offer response was saved, but the calendar could not refresh. Please reload."}));
+    });
   }
 
   return (
@@ -369,35 +392,28 @@ export default function Home() {
                 <button className="button" disabled={!configured || !tenantId || !employerId || !locationId || busy}>Create draft shift</button>
               </form>
               <IdValue label="Demand ID" value={demandId} onChange={setDemandId} />
-              <div className="button-row"><button className="button button-secondary" disabled={!configured || !demandId || busy} onClick={publishDemand}>Publish demand</button><button className="button button-secondary" disabled={!configured || !demandId || busy} onClick={loadMatches}>Find eligible workers</button></div>
+              <div className="button-row"><button className="button button-secondary" disabled={!configured || !demandId || busy} onClick={publishDemand}>Publish demand</button><button className="button button-secondary" disabled={!configured || !demandId || busy} onClick={() => loadMatches()}>Find eligible workers</button></div>
             </article>
           </div>
-          <section className="operations-dashboard">
-            <article className="panel dashboard-card">
-              <div className="section-heading"><div><p className="eyebrow">LIVE STAFFING SNAPSHOT</p><h3>Selected shift coverage</h3></div><button className="button button-secondary button-small" disabled={!configured || !tenantId || !demandId || busy} onClick={loadStaffing}>Refresh</button></div>
-              {staffing ? <div className="metric-grid">
-                <Metric label="Required" value={staffing.headcount} />
-                <Metric label="Confirmed" value={staffing.confirmedCount} />
-                <Metric label="Open slots" value={staffing.openSlots} />
-                <Metric label="Pending offers" value={staffing.pendingOfferCount} />
-              </div> : <p className="hint">Create a shift demand, then refresh to load its confirmed coverage and outstanding offers.</p>}
-              {staffing && <p className="subtle">Demand status: {String(staffing.status ?? "—")}</p>}
-            </article>
-            <ShiftCalendar shifts={calendarShifts} />
-            <article className="panel shift-details-card">
-              <div className="section-heading"><div><p className="eyebrow">WORKSPACE DATA</p><h3>Shift details</h3></div><span className="pill">{employerShifts.length} shifts</span></div>
-              {employerShifts.length===0 ? <p className="hint">No shift demands are currently associated with this employer membership.</p> :
-                <div className="shift-detail-list">{employerShifts.map(shift=><div className="shift-detail" key={shift.id}>
-                  <div className="shift-detail-top"><strong>{shift.roleTitle}</strong><span className="status">{shift.status??"—"}</span></div>
-                  <p>{shift.employerName} · {shift.locationName}</p>
-                  <p>{formatShiftRange(shift.startsAt,shift.endsAt,shift.timezone)}</p>
-                  <div className="shift-detail-meta"><span>{shift.headcount??0} workers needed</span><span>{shift.confirmedCount??0} confirmed</span><span>{shift.pendingOfferCount??0} pending offers</span><span>{shift.hourlyPayAmount==null?"Pay not set":String(shift.currencyCode??"USD")+" "+shift.hourlyPayAmount+"/hr"}</span></div>
-                  {shift.description&&<p className="subtle">{shift.description}</p>}
-                  {shift.requiredSkills&&<p className="subtle">Skills: {shift.requiredSkills}</p>}
-                  <button className="button button-secondary button-small" onClick={()=>{setDemandId(shift.id);void api<Record<string,unknown>>("/api/v1/tenants/"+tenantId+"/shift-demands/"+shift.id+"/staffing").then(setStaffing).catch(()=>setStaffing(null));}}>View staffing</button>
-                </div>)}</div>}
-            </article>
-          </section>
+          <article className="panel dashboard-card employer-staffing-snapshot">
+            <div className="section-heading"><div><p className="eyebrow">LIVE STAFFING SNAPSHOT</p><h3>Selected shift coverage</h3></div><button className="button button-secondary button-small" disabled={!configured || !tenantId || !demandId || busy} onClick={() => loadStaffing()}>Refresh</button></div>
+            {staffing ? <div className="metric-grid">
+              <Metric label="Required" value={staffing.headcount} />
+              <Metric label="Confirmed" value={staffing.confirmedCount} />
+              <Metric label="Open slots" value={staffing.openSlots} />
+              <Metric label="Pending offers" value={staffing.pendingOfferCount} />
+            </div> : <p className="hint">Select a shift in the calendar to view coverage and outstanding offers.</p>}
+            {staffing && <p className="subtle">Demand status: {String(staffing.status ?? "—")}</p>}
+          </article>
+          <ShiftPlanner role="employer" shifts={employerShifts.map(shift => ({
+            id: shift.id, title: shift.roleTitle, startsAt: shift.startsAt, endsAt: shift.endsAt,
+            timezone: shift.timezone, status: shift.status, location: shift.locationName ?? shift.location,
+            employer: shift.employerName, headcount: shift.headcount, confirmedCount: shift.confirmedCount,
+            pendingOfferCount: shift.pendingOfferCount, hourlyPayAmount: shift.hourlyPayAmount,
+            currencyCode: shift.currencyCode, description: shift.description
+          }))} selectedId={demandId} busy={busy}
+            onSelectShift={shift => { setDemandId(shift.id); setMatches(null); void api<Record<string,unknown>>("/api/v1/tenants/"+tenantId+"/shift-demands/"+shift.id+"/staffing").then(setStaffing).catch(() => setStaffing(null)); }}
+            onFindWorkers={shift => { setDemandId(shift.id); void loadMatches(shift.id); }} />
           {matches && <article className="panel results"><div className="section-heading"><div><p className="eyebrow">DETERMINISTIC MATCHING</p><h3>{matches.eligibleWorkerCount ?? matches.candidates?.length ?? 0} eligible workers</h3></div><span className="pill">Employer controlled</span></div><p className="subtle">Candidates are filtered by required skills, availability and active assignment conflicts. Offers are sent only after an employer action.</p>
             {(matches.candidates ?? []).map((candidate, index) => <div className="candidate" key={String(candidate.workerId ?? index)}><div><strong>{String(candidate.displayName ?? "Eligible worker")}</strong><p>{Array.isArray(candidate.reasons) ? candidate.reasons.join(" · ") : "Eligibility checks passed"}</p></div><div className="candidate-action"><b>{String(candidate.matchScore ?? "—")}/100</b><button className="button button-small" onClick={() => sendOffer(String(candidate.workerId))} disabled={busy}>Send offer</button></div></div>)}
           </article>}
@@ -439,17 +455,18 @@ export default function Home() {
               {offers.map((offer, index) => <div className="offer" key={String(offer.offerId ?? index)}><div><strong>{String(offer.roleTitle ?? offer.shiftTitle ?? "Shift offer")}</strong><p>{String(offer.employerName??"Employer")} · {String(offer.locationName??"Location")}</p><p>{formatShiftRange(String(offer.startsAt??""),String(offer.endsAt??""),String(offer.timezone??"UTC"))} · {String(offer.status ?? "PENDING")}</p><p>{offer.hourlyPayAmount==null?"Pay not set":String(offer.currencyCode??"USD")+" "+String(offer.hourlyPayAmount)+"/hr"}</p></div>{String(offer.status)==="OFFERED"&&<div className="button-row"><button className="button button-small" disabled={busy} onClick={() => respondOffer(String(offer.offerId), true)}>Accept</button><button className="button button-small button-secondary" disabled={busy} onClick={() => respondOffer(String(offer.offerId), false)}>Decline</button></div>}</div>)}
             </article>
           </div>
-          <article className="panel shift-details-card worker-shift-details">
-            <div className="section-heading"><div><p className="eyebrow">MY WORK</p><h3>Shift details & history</h3></div><span className="pill">{workerAssignments.length} assignments</span></div>
-            {workerAssignments.length===0 ? <p className="hint">No shift assignments yet. New offers and confirmed shifts will appear here.</p> :
-              <div className="shift-detail-list">{workerAssignments.map((shift,index)=><div className="shift-detail" key={String(shift.assignmentId??index)}>
-                <div className="shift-detail-top"><strong>{String(shift.roleTitle??"Shift")}</strong><span className="status">{String(shift.assignmentStatus??"—")}</span></div>
-                <p>{String(shift.employerName??"Employer")} · {String(shift.locationName??"Location")}</p>
-                <p>{formatShiftRange(String(shift.startsAt??""),String(shift.endsAt??""),String(shift.timezone??"UTC"))}</p>
-                <div className="shift-detail-meta"><span>{shift.hourlyPayAmount==null?"Pay not set":String(shift.currencyCode??"USD")+" "+String(shift.hourlyPayAmount)+"/hr"}</span><span>{shift.attendanceStatus?"Time: "+String(shift.attendanceStatus):"Attendance not started"}</span><span>{shift.workedMinutes==null?"":String(shift.workedMinutes)+" worked minutes"}</span><span>{shift.overtimeMinutes==null?"":String(shift.overtimeMinutes)+" overtime minutes"}</span></div>
-                {typeof shift.description==="string"&&shift.description.length>0&&<p className="subtle">{shift.description}</p>}
-              </div>)}</div>}
-            <div className="availability-summary"><strong>Saved weekly availability</strong>{workerAvailability.length===0?<p className="hint">No recurring availability rules saved.</p>:workerAvailability.map((rule,index)=><span key={String(rule.id??index)}>Day {String(rule.isoWeekday)} · {String(rule.startTime)}–{String(rule.endTime)} · {String(rule.timezone)}</span>)}</div>
+          <ShiftPlanner role="worker" shifts={workerAssignments.map(shift => ({
+            id: String(shift.assignmentId ?? shift.demandId ?? ""), offerId: String(shift.assignmentId ?? ""),
+            title: String(shift.roleTitle ?? "Shift"), startsAt: String(shift.startsAt ?? ""),
+            endsAt: String(shift.endsAt ?? ""), timezone: String(shift.timezone ?? "UTC"),
+            status: String(shift.assignmentStatus ?? ""), location: String(shift.locationName ?? "Location"),
+            employer: String(shift.employerName ?? "Employer"), hourlyPayAmount: shift.hourlyPayAmount as number | string | null,
+            currencyCode: String(shift.currencyCode ?? "USD"), description: String(shift.description ?? "")
+          })).filter(shift => shift.id && shift.startsAt && shift.endsAt)}
+            busy={busy} onRespondOffer={respondOffer} />
+          <article className="panel worker-availability-panel">
+            <div className="section-heading"><div><p className="eyebrow">AVAILABILITY</p><h3>Saved weekly availability</h3></div><span className="pill">{workerAvailability.length} rules</span></div>
+            {workerAvailability.length===0?<p className="hint">No recurring availability rules saved.</p>:<div className="availability-summary">{workerAvailability.map((rule,index)=><span key={String(rule.id??index)}>Day {String(rule.isoWeekday)} · {String(rule.startTime)}–{String(rule.endTime)} · {String(rule.timezone)}</span>)}</div>}
           </article>
         </section>
       )}
@@ -516,40 +533,4 @@ function SkillPicker({ skills, selected, onToggle, onLoad, busy }: { skills: Ski
 
 function Metric({ label, value }: { label: string; value: unknown }) {
   return <div className="metric"><span>{label}</span><strong>{value === undefined || value === null ? "—" : String(value)}</strong></div>;
-}
-
-function ShiftCalendar({ shifts }: { shifts: CalendarShift[] }) {
-  const [month, setMonth] = useState(() => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1);
-  });
-  const year = month.getFullYear();
-  const monthIndex = month.getMonth();
-  const firstWeekday = new Date(year, monthIndex, 1).getDay();
-  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
-  const cells = Array.from({ length: Math.ceil((firstWeekday + daysInMonth) / 7) * 7 }, (_, index) => {
-    const day = index - firstWeekday + 1;
-    return day > 0 && day <= daysInMonth ? day : null;
-  });
-  const byDay = new Map<string, CalendarShift[]>();
-  for (const shift of shifts) {
-    const date = new Intl.DateTimeFormat("en-CA", { timeZone: shift.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(shift.startsAt));
-    byDay.set(date, [...(byDay.get(date) ?? []), shift]);
-  }
-  const monthLabel = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
-  return <article className="panel calendar-card">
-    <div className="section-heading"><div><p className="eyebrow">SHIFT CALENDAR</p><h3>{monthLabel}</h3></div>
-      <div className="calendar-nav"><button aria-label="Previous month" onClick={() => setMonth(new Date(year, monthIndex - 1, 1))}>‹</button><button aria-label="Next month" onClick={() => setMonth(new Date(year, monthIndex + 1, 1))}>›</button></div>
-    </div>
-    <div className="calendar-grid">{["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(day => <span className="calendar-weekday" key={day}>{day}</span>)}
-      {cells.map((day, index) => {
-        const key = day ? `${year}-${String(monthIndex + 1).padStart(2,"0")}-${String(day).padStart(2,"0")}` : "";
-        const events = byDay.get(key) ?? [];
-        return <div className={day ? "calendar-day" : "calendar-day calendar-empty"} key={index}>
-          {day && <><span>{day}</span>{events.map(event => <small key={event.id} title={event.roleTitle}>{event.roleTitle}</small>)}</>}
-        </div>;
-      })}
-    </div>
-    <p className="hint">Calendar currently shows shifts created in this browser session. A persisted, tenant-scoped demand listing API is a follow-up backend capability.</p>
-  </article>;
 }
