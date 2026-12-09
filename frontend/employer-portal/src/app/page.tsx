@@ -379,7 +379,7 @@ export default function Home() {
                 <p>{String(shift.employerName??"Employer")} · {String(shift.locationName??"Location")}</p>
                 <p>{formatShiftRange(String(shift.startsAt??""),String(shift.endsAt??""),String(shift.timezone??"UTC"))}</p>
                 <div className="shift-detail-meta"><span>{shift.hourlyPayAmount==null?"Pay not set":String(shift.currencyCode??"USD")+" "+String(shift.hourlyPayAmount)+"/hr"}</span><span>{shift.attendanceStatus?"Time: "+String(shift.attendanceStatus):"Attendance not started"}</span><span>{shift.workedMinutes==null?"":String(shift.workedMinutes)+" worked minutes"}</span><span>{shift.overtimeMinutes==null?"":String(shift.overtimeMinutes)+" overtime minutes"}</span></div>
-                {shift.description&&<p className="subtle">{String(shift.description)}</p>}
+                {typeof shift.description==="string"&&shift.description.length>0&&<p className="subtle">{shift.description}</p>}
               </div>)}</div>}
             <div className="availability-summary"><strong>Saved weekly availability</strong>{workerAvailability.length===0?<p className="hint">No recurring availability rules saved.</p>:workerAvailability.map((rule,index)=><span key={String(rule.id??index)}>Day {String(rule.isoWeekday)} · {String(rule.startTime)}–{String(rule.endTime)} · {String(rule.timezone)}</span>)}</div>
           </article>
