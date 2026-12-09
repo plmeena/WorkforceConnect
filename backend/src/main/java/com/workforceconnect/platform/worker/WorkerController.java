@@ -31,6 +31,11 @@ public class WorkerController {
         return service.getMyProfile(auth);
     }
 
+    @GetMapping("/me/assignments")
+    public java.util.List<Map<String,Object>> getMyAssignments(Authentication auth) {
+        return service.listMyAssignments(auth);
+    }
+
     @PutMapping("/me/marketplace-visibility")
     public Map<String, Object> setMarketplaceVisibility(@Valid @RequestBody MarketplaceVisibilityRequest request,
         Authentication auth) {
