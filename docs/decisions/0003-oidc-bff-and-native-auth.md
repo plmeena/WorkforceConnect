@@ -1,38 +1,41 @@
-# ADR 0003: OIDC authentication for web and native clients
+# ADR 0003: Spring-managed OIDC authentication for web and native clients
 
-- Status: Accepted as the initial authentication integration pattern
-- Date: 2026-12-07
+- Status: Accepted; browser implementation uses Spring Security OAuth2 Client
+- Date: 2026-12-09
 
 ## Context
 
-The first responsive web vertical slice used a manually pasted bearer token. That was suitable only as a temporary developer bridge and was not an acceptable production sign-in experience. The worker application is a native public client and must not embed a client secret.
+WorkAnyTime needs an open-source authentication integration that does not depend on Okta. The web application uses one URL and renders employer, worker or platform-administrator workspaces according to database-backed roles. Google is the initial hosted identity provider; the application should remain compatible with other OIDC providers.
 
 ## Decision
 
-### Employer web portal
+### Employer / worker web portal
 
-- Use OIDC Authorization Code flow with PKCE and state validation through a server-side NextAuth OIDC provider.
-- Keep the confidential web client secret and API base URL on the server.
-- Store the session in an encrypted, HTTP-only, same-site cookie.
-- Keep provider access tokens out of browser JavaScript.
-- Route web API calls through a same-origin backend-for-frontend (BFF), which attaches the bearer token server-side.
-- Reject cross-origin state-changing BFF requests and disable caching for authenticated API responses.
+- Spring Boot and Spring Security own the OIDC Authorization Code login flow and server-side HTTP session.
+- Google is the initial OIDC provider, configured through Spring Boot's OAuth2 Client registration.
+- The callback is handled by Spring Security at `/login/oauth2/code/google`.
+- The backend creates or resolves the WorkAnyTime account using the OIDC issuer + subject pair. Email is profile data, never the stable account key.
+- The session cookie is HTTP-only, Secure in production, SameSite=Lax and shared with the portal/API subdomains using the `.workanytime.org` cookie domain.
+- The Next.js portal uses a same-origin backend-for-frontend (BFF). The BFF forwards the browser's session cookie server-to-server; provider tokens are never exposed to browser JavaScript.
+- Logout is performed by Spring Security and invalidates the server-side session.
+- The Next.js NextAuth dependency is retained only for the isolated local-development shortcut; it is not the production identity integration.
 
-### Worker mobile app
+### Native worker application
 
-- Register a separate OIDC public/native client.
-- Use Authorization Code + PKCE with the native redirect URI.
-- Store access tokens in platform secure storage.
-- Never ship a client secret in the app binary.
+- Native applications must use Authorization Code + PKCE with a public/native client and platform secure storage.
+- Never embed a client secret in a mobile binary.
+- The existing native starter expects a JWT access token with a configured API issuer and audience. Google OAuth access tokens are opaque and cannot be validated by the current JWT resource-server configuration.
+- Google native sign-in therefore requires a future backend token-exchange / first-party API-token flow before it can be enabled for the worker app. Do not send Google ID tokens as API access tokens.
+- Other OIDC providers can be used for native API access only when they issue JWT access tokens intended for the WorkAnyTime API and their issuer/audience are configured.
 
 ### Authorization
 
-Authentication establishes identity only. Tenant membership, employer roles, worker ownership, hard eligibility rules and all business authorization remain enforced by the Spring Boot API. The UI and BFF must not make assignment or credential decisions.
+Authentication establishes identity only. Tenant membership, employer roles, worker ownership, hard eligibility rules and all business authorization remain enforced by the Spring Boot API and PostgreSQL. The UI and BFF must not make assignment or credential decisions.
 
 ## Consequences and remaining work
 
-- The OIDC issuer and client configuration are deployment-specific; no identity provider is hard-coded.
-- The current web BFF rejects expired access tokens and requires sign-in again; provider-specific refresh-token rotation is not implemented.
-- Native refresh-token rotation and revocation remain to be implemented according to the selected provider's native-client policy.
-- Production deployment still requires HTTPS, managed secrets, callback URI registration, rate limiting, security review and real-provider end-to-end tests.
-- Browser tests mock an unauthenticated session; they do not prove real identity-provider interoperability.
+- Google web sign-in requires a Google OAuth web client, its client ID/secret, and exact callback registration.
+- Production must use HTTPS and set the session cookie domain to `.workanytime.org`.
+- The browser session uses the Spring Boot servlet session; production requires a durable/shared session store before horizontal scaling beyond one backend instance.
+- Native token exchange, refresh-token rotation/revocation and native end-to-end tests remain future work.
+- Add live provider tests for login, logout, expired sessions, revoked users, tenant isolation and session fixation protections.
