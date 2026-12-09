@@ -392,7 +392,7 @@ export default function Home() {
                 <button className="button" disabled={!configured || !tenantId || !employerId || !locationId || busy}>Create draft shift</button>
               </form>
               <IdValue label="Demand ID" value={demandId} onChange={setDemandId} />
-              <div className="button-row"><button className="button button-secondary" disabled={!configured || !demandId || busy} onClick={publishDemand}>Publish demand</button><button className="button button-secondary" disabled={!configured || !demandId || busy} onClick={loadMatches}>Find eligible workers</button></div>
+              <div className="button-row"><button className="button button-secondary" disabled={!configured || !demandId || busy} onClick={publishDemand}>Publish demand</button><button className="button button-secondary" disabled={!configured || !demandId || busy} onClick={() => loadMatches()}>Find eligible workers</button></div>
             </article>
           </div>
           <article className="panel dashboard-card employer-staffing-snapshot">
