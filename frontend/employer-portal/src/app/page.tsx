@@ -43,22 +43,28 @@ export default function Home() {
   useEffect(() => {
     let cancelled = false;
     async function initializeWorkspace() {
+      let assumed: AssumedContext | null = null;
       try {
         const response = await fetch("/api/local-assume", { cache: "no-store" });
-        const assumed = response.ok ? await response.json() as AssumedContext : null;
-        if (cancelled) return;
-        if (assumed?.active && assumed.contextType) {
-          sessionStorage.removeItem("wc-tenant-id");
-          sessionStorage.removeItem("wc-employer-id");
-          sessionStorage.removeItem("wc-location-id");
-          setAssumedContext(assumed);
-          setMode(assumed.contextType === "WORKER" ? "worker" : "employer");
-          if (assumed.contextType === "EMPLOYER" && assumed.tenantId) await hydrateEmployerWorkspace(assumed.tenantId);
-          if (assumed.contextType === "WORKER") await hydrateWorkerWorkspace();
-          return;
-        }
+        assumed = response.ok ? await response.json() as AssumedContext : null;
       } catch { /* Normal sign-in and manual workspace selection remain available. */ }
       if (cancelled) return;
+      if (assumed?.active && assumed.contextType) {
+        sessionStorage.removeItem("wc-tenant-id");
+        sessionStorage.removeItem("wc-employer-id");
+        sessionStorage.removeItem("wc-location-id");
+        setAssumedContext(assumed);
+        setMode(assumed.contextType === "WORKER" ? "worker" : "employer");
+        try {
+          if (assumed.contextType === "EMPLOYER" && assumed.tenantId) await hydrateEmployerWorkspace(assumed.tenantId);
+          if (assumed.contextType === "WORKER") await hydrateWorkerWorkspace();
+        } catch (error) {
+          const message = error && typeof error === "object" && "message" in error
+            ? String((error as {message:unknown}).message) : "Unable to load the selected account workspace.";
+          setNotice({kind:"error",text:message});
+        }
+        return;
+      }
       const savedTenant = sessionStorage.getItem("wc-tenant-id");
       if (savedTenant) setTenantId(savedTenant);
       const savedEmployer = sessionStorage.getItem("wc-employer-id");
