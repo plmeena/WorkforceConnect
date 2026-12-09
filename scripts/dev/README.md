@@ -1,6 +1,6 @@
 # macOS development setup
 
-This bootstrap supports the WorkforceConnect Java 25/Spring Boot API, Next.js employer portal, Expo worker app, PostgreSQL and Google OIDC development configuration.
+This bootstrap supports the WorkforceConnect Java 25/Spring Boot API, Next.js employer portal, Expo worker app, PostgreSQL and provider-neutral OIDC development configuration.
 
 ## Requirements
 
@@ -11,7 +11,7 @@ This bootstrap supports the WorkforceConnect Java 25/Spring Boot API, Next.js em
 - Java 25 and Maven
 - Node.js 22 and npm
 - Docker Desktop
-- Optional Google Cloud project and OAuth Web client for hosted browser sign-in
+- Optional OIDC provider account and Web client for hosted browser sign-in
 
 ## One-command setup
 
@@ -34,7 +34,7 @@ Start the local PostgreSQL container as part of setup with:
 
 If Docker Desktop is not running, launch it and run the printed Docker Compose command.
 
-## Google OIDC configuration
+## OIDC provider configuration
 
 The script copies example files only when the target does not already exist:
 
@@ -42,11 +42,11 @@ The script copies example files only when the target does not already exist:
 - `frontend/worker-mobile/.env`
 - `backend/.env`
 
-It never overwrites an existing local environment file and does not create Google OAuth clients or credentials.
+It never overwrites an existing local environment file and does not create OIDC provider clients or credentials.
 
-For hosted browser sign-in, create a Google OAuth client of type **Web application** and register the exact callback URI `http://localhost:8080/login/oauth2/code/google`. Keep the client ID and secret in `backend/.env` only; Spring Boot handles the OIDC callback and session. See [Google OIDC with Spring Security](../../docs/security/google-oidc-spring-security-setup.md).
+For hosted browser sign-in, create a confidential OIDC web client with your chosen provider and register `http://localhost:8080/login/oauth2/code/primary`. Set `OIDC_ISSUER_URI`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` in the backend environment. See [provider-neutral OIDC setup](../../docs/security/oidc-provider-setup.md).
 
-For everyday local development, no Google account/client is required: use the explicit local profile and local portal bypass described below. The worker native app currently needs a provider that issues JWT API access tokens; Google native sign-in awaits the backend token-exchange implementation.
+For everyday local development, no external identity-provider account/client is required: use the explicit local profile and local portal bypass described below. The worker native app currently needs a provider that issues JWT API access tokens; native sign-in requires a first-party API token exchange when the provider does not issue WorkAnyTime API JWTs.
 ## Start the stack
 
 ### 1. Start Docker Desktop and PostgreSQL
@@ -82,7 +82,7 @@ cd frontend/employer-portal
 npm run dev
 ```
 
-Open `http://localhost:3000`. Ensure `WORKFORCECONNECT_API_BASE_URL` is configured in `.env.local`. Google client credentials belong only in the backend environment; Next.js does not manage provider tokens.
+Open `http://localhost:3000`. Ensure `WORKFORCECONNECT_API_BASE_URL` is configured in `.env.local`. OIDC client credentials belong only in the backend environment; Next.js does not manage provider tokens.
 
 ### 4. Start worker mobile app
 
@@ -267,7 +267,7 @@ Open the integrated terminal with \`Ctrl+\`\` (Control + backtick). Use separate
 
 ## Local development without an external identity provider
 
-For a local-only workflow, the backend and employer portal can run with a synthetic developer identity. No Google Cloud OAuth client or client secret is needed for these two components.
+For a local-only workflow, the backend and employer portal can run with a synthetic developer identity. No external OIDC client or client secret is needed for these two components.
 
 1. In `backend`, start the API using the explicit local profile:
 
@@ -301,15 +301,15 @@ The backend and portal use the fixed synthetic identity `local-dev-user`. The fi
 
 **Security boundary:** the backend bypass is activated only by `SPRING_PROFILES_ACTIVE=local`. The portal bypass requires both environment flags and is blocked when `NODE_ENV=production`. Never expose this mode to a network, shared development environment, staging or production. Do not commit `.env.local`. The worker mobile app still requires a native OIDC provider that issues JWT API access tokens; this local shortcut currently covers the backend and employer web portal only.
 
-To use hosted Google sign-in, unset `SPRING_PROFILES_ACTIVE`, configure the Google web client credentials and exact callback URI in the backend environment, and set both portal bypass flags to `false` (or remove them), then restart the API and portal.
+To use hosted OIDC sign-in, unset `SPRING_PROFILES_ACTIVE`, configure the provider issuer, client credentials and callback registration in the backend environment, and set both portal bypass flags to `false` (or remove them), then restart the API and portal.
 
 ## Troubleshooting
 
 - **Java not found / wrong Java:** confirm `java -version` reports 25. On Apple Silicon Homebrew normally uses `/opt/homebrew`; Intel normally uses `/usr/local`. Restart Terminal after installing Java.
 - **Docker daemon unavailable:** open Docker Desktop and wait for it to finish starting.
 - **Port already in use:** stop the other process using 5432, 8080 or 3000, or adjust local configuration.
-- **Google redirect mismatch:** confirm the exact callback URI `http://localhost:8080/login/oauth2/code/google` is registered for the Google Web client and matches `OIDC_REDIRECT_URI`.
-- **Google invalid client:** verify `GOOGLE_OIDC_CLIENT_ID` and `GOOGLE_OIDC_CLIENT_SECRET` are set on the backend only.
+- **OIDC redirect mismatch:** confirm the callback URI `http://localhost:8080/login/oauth2/code/primary` is registered for the configured provider.
+- **OIDC invalid client:** verify `OIDC_ISSUER_URI`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are set on the backend only.
 - **Mobile cannot reach API:** physical devices cannot use the Mac's `localhost`; use the Mac's LAN IP and check firewall/network access.
 
-The script is idempotent for local env files: it does not overwrite files that already exist. It installs software only when explicitly run with `--install`. It does not change macOS security settings, install Xcode itself, provision Google OAuth clients, create AWS resources or deploy the application.
+The script is idempotent for local env files: it does not overwrite files that already exist. It installs software only when explicitly run with `--install`. It does not change macOS security settings, install Xcode itself, provision external OIDC clients, create AWS resources or deploy the application.
