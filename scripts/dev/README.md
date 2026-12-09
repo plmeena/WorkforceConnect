@@ -267,7 +267,7 @@ Open the integrated terminal with \`Ctrl+\`\` (Control + backtick). Use separate
 
 ## Local development without an external identity provider
 
-For a local-only workflow, the backend and employer portal can run with a synthetic developer identity. No Okta tenant, client ID or client secret is needed for these two components.
+For a local-only workflow, the backend and employer portal can run with a synthetic developer identity. No Google Cloud OAuth client or client secret is needed for these two components.
 
 1. In `backend`, start the API using the explicit local profile:
 
