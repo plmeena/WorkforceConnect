@@ -7,10 +7,10 @@ This runbook hosts the WorkforceConnect employer portal and Spring Boot API on a
 | Public hostname | Origin on the Mac mini | Purpose |
 |---|---|---|
 | `https://workanytime.org` | AWS Amplify / CloudFront | Existing marketing site; do not change |
-| `https://app.workanytime.org` | `http://127.0.0.1:3000` | Employer and platform-admin portal |
+| `https://app.workanytime.org` | `http://127.0.0.1:3000` | Unified WorkAnyTime web application; employer, worker and platform-admin views are selected from authenticated roles |
 | `https://api.workanytime.org` | `http://127.0.0.1:8080` | API for native worker clients and approved integrations |
 
-PostgreSQL remains local at `127.0.0.1:5432`. Do not create a public hostname or tunnel route for the database. The Next.js server-side BFF calls the API over loopback using `WORKFORCECONNECT_API_BASE_URL=http://127.0.0.1:8080`.
+PostgreSQL remains local at `127.0.0.1:5432`. Do not create a public hostname or tunnel route for the database. The Next.js server-side BFF calls the API over loopback using `WORKFORCECONNECT_API_BASE_URL=http://127.0.0.1:8080`. The same web application URL serves employer, worker and platform-admin workspaces. The authenticated identity endpoint returns active roles and tenant memberships for UI routing; backend authorization remains authoritative for every operation.
 
 Cloudflare Tunnel makes outbound connections from the Mac mini; it does not require router port forwarding or a public IP. Tunnel connectivity is not user authentication. Okta and the application's authorization checks remain mandatory.
 
@@ -176,7 +176,7 @@ curl -i https://api.workanytime.org/actuator/health
 ```
 
 Then:
-- Sign in through Okta at `https://app.workanytime.org`.
+- Sign in through Okta at `https://app.workanytime.org` and verify the correct employer, worker or platform-admin view appears for the account's active roles.
 - Confirm employer and admin permissions are correct.
 - Confirm unauthenticated API calls to protected endpoints return 401/403.
 - Confirm a tenant cannot read or mutate another tenant's data.
