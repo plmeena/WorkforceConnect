@@ -53,8 +53,8 @@ export default function Home() {
         sessionStorage.removeItem("wc-tenant-id");
         sessionStorage.removeItem("wc-employer-id");
         sessionStorage.removeItem("wc-location-id");
-        setAssumedContext(assumed);
-        if (assumed.contextType === "EMPLOYER") setMode("employer");
+        if (assumed.contextType === "EMPLOYER") { setAssumedContext(assumed); setMode("employer"); }
+        else setAssumedContext(null);
         try {
           if (assumed.contextType === "EMPLOYER" && assumed.tenantId) await hydrateEmployerWorkspace(assumed.tenantId);
           
@@ -256,7 +256,7 @@ export default function Home() {
       </nav>
       <div className={`notice notice-${notice.kind}`} role="status">{notice.text}</div>
 
-      {mode === "admin" ? <AdminWorkspace busy={busy} onNotice={(text, kind) => setNotice({text,kind})} /> : mode === "employer" ? (
+      {mode === "admin" ? <AdminWorkspace busy={busy} onNotice={(text, kind) => setNotice({text,kind})} /> : (
         <section className="workspace">
           <div className="section-heading"><div><p className="eyebrow">EMPLOYER OPERATIONS</p><h2>Build your staffing plan</h2></div><span className="pill">Employer portal</span></div>
           {assumedContext?.contextType==="EMPLOYER"&&<article className="panel assumed-entity-summary">
