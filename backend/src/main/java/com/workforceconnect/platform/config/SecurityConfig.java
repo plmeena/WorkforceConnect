@@ -32,12 +32,14 @@ public class SecurityConfig {
     private String audience;
     @Value("${workforceconnect.security.allowed-origins:}")
     private String allowedOrigins;
+    @Value("${workforceconnect.security.web-base-url:http://localhost:3000}")
+    private String webBaseUrl;
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http.csrf(csrf -> csrf.disable())
             .cors(Customizer.withDefaults())
-            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
             .headers(headers -> headers
                 .frameOptions(frame -> frame.deny())
                 .contentTypeOptions(Customizer.withDefaults())
@@ -45,9 +47,18 @@ public class SecurityConfig {
                 .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'; base-uri 'none'")))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health/**", "/actuator/info", "/api/v1/calendar/**").permitAll()
+                .requestMatchers("/oauth2/**", "/login/**", "/error").permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .anyRequest().authenticated())
-            .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> {}));
+            .oauth2Login(oauth -> oauth
+                .defaultSuccessUrl(webBaseUrl + "/", true))
+            .logout(logout -> logout
+                .logoutUrl("/logout")
+                .invalidateHttpSession(true)
+                .clearAuthentication(true)
+                .deleteCookies("WATSESSION", "JSESSIONID")
+                .logoutSuccessHandler((request, response, authentication) -> response.setStatus(204)))
+            .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()));
         return http.build();
     }
 
@@ -61,7 +72,7 @@ public class SecurityConfig {
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "X-Request-Id"));
         config.setExposedHeaders(List.of("Content-Disposition", "X-Request-Id"));
-        config.setAllowCredentials(false);
+        config.setAllowCredentials(true);
         config.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", config);
@@ -71,10 +82,10 @@ public class SecurityConfig {
     @Bean
     JwtDecoder jwtDecoder() {
         if (issuerUri == null || issuerUri.isBlank()) {
-            throw new IllegalStateException("OIDC_ISSUER_URI must be set. Configure an OIDC issuer before starting the API.");
+            throw new IllegalStateException("OIDC_ISSUER_URI must be set for API bearer-token validation.");
         }
         if (audience == null || audience.isBlank()) {
-            throw new IllegalStateException("OIDC_AUDIENCE must be set to the API audience configured in Okta.");
+            throw new IllegalStateException("OIDC_AUDIENCE must be set to the API audience configured by the bearer-token issuer.");
         }
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withIssuerLocation(issuerUri).build();
         OAuth2TokenValidator<Jwt> issuerAndTime = JwtValidators.createDefaultWithIssuer(issuerUri);
