@@ -25,6 +25,7 @@ public class OidcProviderProperties {
         private String clientId;
         private String clientSecret;
         private String clientName;
+        private String clientAuthenticationMethod = "client_secret_basic";
         private List<String> scopes = new ArrayList<>(List.of("openid", "profile", "email"));
 
         public String getIssuerUri() { return issuerUri; }
@@ -35,6 +36,8 @@ public class OidcProviderProperties {
         public void setClientSecret(String value) { this.clientSecret = value; }
         public String getClientName() { return clientName; }
         public void setClientName(String value) { this.clientName = value; }
+        public String getClientAuthenticationMethod() { return clientAuthenticationMethod; }
+        public void setClientAuthenticationMethod(String value) { this.clientAuthenticationMethod = value; }
         public List<String> getScopes() { return scopes; }
         public void setScopes(List<String> value) { this.scopes = value; }
     }
