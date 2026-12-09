@@ -234,7 +234,7 @@ export default function Home() {
   return (
     <main className="shell">
       <header className="topbar">
-        <a className="brand" href="#"><span className="brand-mark">W</span><span>Workforce<span className="brand-light">Connect</span></span></a>
+        <a className="brand" href="#"><span className="brand-mark">WAT</span><span>Work<span className="brand-light">AnyTime</span></span></a>
         <span className="environment">API-first workforce platform</span>
       </header>
       <section className="intro">
@@ -391,7 +391,7 @@ export default function Home() {
           </article>
         </section>
       )}
-      <footer><span>WorkforceConnect</span><span>Deterministic eligibility · Human-controlled decisions · Tenant-aware APIs</span></footer>
+      <footer><span>WorkAnyTime <span className="subtle">· powered by WorkforceConnect</span></span><span>Deterministic eligibility · Human-controlled decisions · Tenant-aware APIs</span></footer>
     </main>
   );
 }
