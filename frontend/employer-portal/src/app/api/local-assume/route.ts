@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
   if (!enabled) return unavailable();
   if (rejectCrossOrigin(request)) return NextResponse.json({ message: "Cross-origin request rejected" }, { status: 403 });
 
-  let input: { userId?: string; contextType?: string; label?: string };
+  let input: { userId?: string; contextType?: string; tenantId?: string | null; label?: string };
   try { input = await request.json(); } catch { return NextResponse.json({ message: "Invalid request body" }, { status: 400 }); }
   if (!input.userId || !/^[0-9a-f-]{36}$/i.test(input.userId)
       || !["EMPLOYER", "WORKER"].includes(input.contextType ?? "")) {
@@ -46,7 +46,8 @@ export async function POST(request: NextRequest) {
     });
     if (!response.ok) return NextResponse.json({ message: "Platform-admin verification failed. Stop assuming a role and retry from the admin workspace." }, { status: response.status });
     const identities = await response.json() as Array<{ userId: string; contextType: string; displayName?: string; email?: string; tenantId?: string; tenantName?: string; role?: string }>;
-    const target = identities.find(item => item.userId === input.userId && item.contextType === input.contextType);
+    const target = identities.find(item => item.userId === input.userId && item.contextType === input.contextType
+      && (input.contextType === "WORKER" || (item.tenantId ?? null) === (input.tenantId ?? null)));
     if (!target) return NextResponse.json({ message: "That identity is not an active employer or worker account." }, { status: 404 });
 
     const label = [target.contextType === "EMPLOYER" ? "Employer" : "Worker",
