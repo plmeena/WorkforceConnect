@@ -22,11 +22,6 @@ spring:
     locations: classpath:db/migration
   jackson:
     default-property-inclusion: non_null
-  security:
-    oauth2:
-      client:
-        # Registrations are bound to OidcProviderProperties. Add providers here
-        # without changing application code; each issuer is discovered via OIDC metadata.
   mail:
     host: ${SMTP_HOST:localhost}
     port: ${SMTP_PORT:1025}
