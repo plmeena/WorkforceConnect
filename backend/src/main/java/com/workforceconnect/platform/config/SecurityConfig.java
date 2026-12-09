@@ -3,6 +3,7 @@ package com.workforceconnect.platform.config;
 import java.util.Arrays;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -26,9 +27,9 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @Configuration
 @Profile("!local")
 public class SecurityConfig {
-    @Value("${workforceconnect.security.oidc-issuer-uri:}")
+    @Value("${OIDC_ISSUER_URI:}")
     private String issuerUri;
-    @Value("${workforceconnect.security.oidc-audience:api://default}")
+    @Value("${OIDC_AUDIENCE:api://default}")
     private String audience;
     @Value("${workforceconnect.security.allowed-origins:}")
     private String allowedOrigins;
@@ -50,15 +51,20 @@ public class SecurityConfig {
                 .requestMatchers("/oauth2/**", "/login/**", "/error").permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .anyRequest().authenticated())
-            .oauth2Login(oauth -> oauth
-                .defaultSuccessUrl(webBaseUrl + "/", true))
+            .oauth2Login(oauth -> oauth.defaultSuccessUrl(webBaseUrl + "/", true))
             .logout(logout -> logout
                 .logoutUrl("/logout")
                 .invalidateHttpSession(true)
                 .clearAuthentication(true)
                 .deleteCookies("WATSESSION", "JSESSIONID")
-                .logoutSuccessHandler((request, response, authentication) -> response.setStatus(204)))
-            .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()));
+                .logoutSuccessHandler((request, response, authentication) -> response.setStatus(204)));
+
+        // Browser users authenticate with the Spring-managed OIDC session.
+        // Enable bearer-token authentication only when a separate JWT issuer is configured
+        // for native/API clients. Google OAuth access tokens are opaque and are not API JWTs.
+        if (issuerUri != null && !issuerUri.isBlank()) {
+            http.oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()));
+        }
         return http.build();
     }
 
@@ -80,9 +86,10 @@ public class SecurityConfig {
     }
 
     @Bean
+    @ConditionalOnProperty(name = "OIDC_ISSUER_URI")
     JwtDecoder jwtDecoder() {
         if (issuerUri == null || issuerUri.isBlank()) {
-            throw new IllegalStateException("OIDC_ISSUER_URI must be set for API bearer-token validation.");
+            throw new IllegalStateException("OIDC_ISSUER_URI must not be blank when API bearer-token validation is enabled.");
         }
         if (audience == null || audience.isBlank()) {
             throw new IllegalStateException("OIDC_AUDIENCE must be set to the API audience configured by the bearer-token issuer.");
