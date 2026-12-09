@@ -23,8 +23,19 @@ public class IdentityService {
                 || "anonymousUser".equals(authentication.getName())) {
             throw new org.springframework.security.access.AccessDeniedException("Authenticated identity required");
         }
+        String authenticatedName = authentication.getName();
+        if (authenticatedName != null && authenticatedName.startsWith("local-user:")) {
+            try {
+                UUID assumedUserId = UUID.fromString(authenticatedName.substring("local-user:".length()));
+                return jdbc.queryForObject(
+                    "SELECT id FROM platform_users WHERE id = ? AND status = 'ACTIVE'",
+                    UUID.class, assumedUserId);
+            } catch (IllegalArgumentException ex) {
+                throw new org.springframework.security.access.AccessDeniedException("Invalid local assumed identity");
+            }
+        }
         String issuer = "unknown";
-        String subject = authentication.getName();
+        String subject = authenticatedName;
         String email = null;
         String displayName = null;
         if (authentication instanceof JwtAuthenticationToken jwtAuth) {
