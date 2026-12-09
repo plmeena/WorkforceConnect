@@ -2,8 +2,6 @@ package com.workforceconnect.platform.config;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,7 +9,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -20,11 +17,6 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
-import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
-import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
-import org.springframework.security.oauth2.client.registration.ClientRegistrations;
-import org.springframework.security.oauth2.core.AuthorizationGrantType;
-import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
@@ -42,7 +34,6 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration
 @Profile("!local")
-@EnableConfigurationProperties(OidcProviderProperties.class)
 public class SecurityConfig {
     @Value("${OIDC_ISSUER_URI:}")
     private String issuerUri;
@@ -54,48 +45,7 @@ public class SecurityConfig {
     private String webBaseUrl;
 
     @Bean
-    ClientRegistrationRepository clientRegistrationRepository(OidcProviderProperties properties) {
-        Map<String, OidcProviderProperties.Provider> providers = properties.getProviders();
-        if (providers == null || providers.isEmpty()) {
-            throw new IllegalStateException("Configure at least one OIDC provider under workforceconnect.security.oidc.providers.");
-        }
-        List<ClientRegistration> registrations = providers.entrySet().stream().map(entry -> {
-            String id = entry.getKey();
-            OidcProviderProperties.Provider provider = entry.getValue();
-            if (!id.matches("[a-z0-9][a-z0-9_-]{0,63}")) {
-                throw new IllegalStateException("Invalid OIDC registration ID: " + id);
-            }
-            if (provider.getIssuerUri() == null || provider.getIssuerUri().isBlank()
-                    || provider.getClientId() == null || provider.getClientId().isBlank()
-                    || provider.getClientSecret() == null || provider.getClientSecret().isBlank()) {
-                throw new IllegalStateException("OIDC provider '" + id + "' requires issuer-uri, client-id and client-secret.");
-            }
-            try {
-                return ClientRegistrations.fromIssuerLocation(provider.getIssuerUri())
-                    .registrationId(id)
-                    .clientId(provider.getClientId())
-                    .clientSecret(provider.getClientSecret())
-                    .clientName(provider.getClientName() == null || provider.getClientName().isBlank() ? id : provider.getClientName())
-                    .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
-                    .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-                    .redirectUri("{baseUrl}/login/oauth2/code/{registrationId}")
-                    .scope(provider.getScopes() == null || provider.getScopes().isEmpty()
-                        ? List.of("openid", "profile", "email") : provider.getScopes())
-                    .build();
-            } catch (Exception ex) {
-                throw new IllegalStateException("Unable to load OIDC discovery metadata for provider '" + id + "'. Check its issuer URI.", ex);
-            }
-        }).toList();
-        boolean defaultExists = registrations.stream()
-            .anyMatch(registration -> registration.getRegistrationId().equals(properties.getDefaultRegistrationId()));
-        if (!defaultExists) {
-            throw new IllegalStateException("OIDC default-registration-id must match one configured provider.");
-        }
-        return new InMemoryClientRegistrationRepository(registrations);
-    }
-
-    @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, OidcProviderProperties oidc) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http.csrf(csrf -> csrf.disable())
             .cors(Customizer.withDefaults())
             .addFilterBefore(apiOriginValidationFilter(), AuthorizationFilter.class)
