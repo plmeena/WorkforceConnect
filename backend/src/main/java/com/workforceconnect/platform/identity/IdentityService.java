@@ -7,6 +7,8 @@ import java.util.Map;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +42,11 @@ public class IdentityService {
             subject = jwtAuth.getToken().getSubject();
             email = jwtAuth.getToken().getClaimAsString("email");
             displayName = jwtAuth.getToken().getClaimAsString("name");
+        } else if (authentication.getPrincipal() instanceof OidcUser oidcUser) {
+            issuer = oidcUser.getIssuer() == null ? "unknown" : oidcUser.getIssuer().toString();
+            subject = oidcUser.getSubject();
+            email = oidcUser.getEmail();
+            displayName = oidcUser.getFullName();
         }
         return jdbc.queryForObject("""
             INSERT INTO platform_users (oidc_issuer, oidc_subject, email, display_name)
