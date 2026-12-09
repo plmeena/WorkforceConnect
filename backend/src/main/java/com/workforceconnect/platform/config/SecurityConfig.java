@@ -20,6 +20,13 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.web.filter.OncePerRequestFilter;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -31,6 +38,8 @@ public class SecurityConfig {
     private String issuerUri;
     @Value("${GOOGLE_OIDC_CLIENT_ID:}")
     private String googleClientId;
+    @Value("${GOOGLE_OIDC_CLIENT_SECRET:}")
+    private String googleClientSecret;
     @Value("${OIDC_AUDIENCE:api://default}")
     private String audience;
     @Value("${workforceconnect.security.allowed-origins:}")
@@ -40,11 +49,13 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        if (googleClientId == null || googleClientId.isBlank()) {
-            throw new IllegalStateException("GOOGLE_OIDC_CLIENT_ID must be configured before starting the hosted application.");
+        if (googleClientId == null || googleClientId.isBlank() || googleClientId.startsWith("local-dev-")
+                || googleClientSecret == null || googleClientSecret.isBlank() || googleClientSecret.startsWith("local-dev-")) {
+            throw new IllegalStateException("GOOGLE_OIDC_CLIENT_ID and GOOGLE_OIDC_CLIENT_SECRET must be configured before starting the hosted application.");
         }
         http.csrf(csrf -> csrf.disable())
             .cors(Customizer.withDefaults())
+            .addFilterBefore(apiOriginValidationFilter(), AuthorizationFilter.class)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
             .headers(headers -> headers
                 .frameOptions(frame -> frame.deny())
@@ -71,6 +82,30 @@ public class SecurityConfig {
             http.oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()));
         }
         return http.build();
+    }
+
+    @Bean
+    OncePerRequestFilter apiOriginValidationFilter() {
+        List<String> origins = allowedOrigins == null || allowedOrigins.isBlank()
+            ? List.of() : Arrays.stream(allowedOrigins.split(",")).map(String::trim)
+                .filter(value -> !value.isBlank()).toList();
+        return new OncePerRequestFilter() {
+            @Override
+            protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
+                    FilterChain chain) throws ServletException, IOException {
+                String method = request.getMethod();
+                String path = request.getRequestURI();
+                boolean stateChanging = !List.of("GET", "HEAD", "OPTIONS").contains(method);
+                boolean protectedBrowserEndpoint = path.startsWith("/api/") || "/logout".equals(path);
+                String origin = request.getHeader("Origin");
+                // Native clients commonly omit Origin. Browser requests must match the portal origin.
+                if (stateChanging && protectedBrowserEndpoint && origin != null && !origins.contains(origin)) {
+                    response.sendError(HttpServletResponse.SC_FORBIDDEN, "Untrusted request origin");
+                    return;
+                }
+                chain.doFilter(request, response);
+            }
+        };
     }
 
     @Bean
