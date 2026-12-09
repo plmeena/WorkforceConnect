@@ -32,12 +32,8 @@ type Props = {
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-function dateKey(date: Date, timezone: string) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit"
-  }).formatToParts(date);
-  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-  return `${values.year}-${values.month}-${values.day}`;
+function dateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 function shiftTime(shift: PlannerShift) {
@@ -71,11 +67,11 @@ export default function ShiftPlanner({
 
   const active = shifts.find(shift => shift.id === (selectedId || activeId)) ?? shifts.find(shift => shift.id === activeId);
   const now = Date.now();
-  const upcoming = shifts.filter(shift => new Date(shift.startsAt).getTime() >= now);
+  const upcoming = shifts.filter(shift => new Date(shift.startsAt).getTime() >= now && ["OFFERED", "CONFIRMED"].includes(shift.status || ""));
   const pending = shifts.filter(shift => shift.status === "OFFERED");
   const confirmed = shifts.filter(shift => ["CONFIRMED", "COMPLETED"].includes(shift.status || ""));
   const open = shifts.filter(shift => shift.status === "OPEN");
-  const openSlots = shifts.reduce((total, shift) => total + Math.max(0, (shift.headcount || 0) - (shift.confirmedCount || 0)), 0);
+  const openSlots = shifts.filter(shift => shift.status === "OPEN").reduce((total, shift) => total + Math.max(0, (shift.headcount || 0) - (shift.confirmedCount || 0)), 0);
   const upcomingHours = upcoming.filter(shift => ["CONFIRMED", "COMPLETED"].includes(shift.status || ""))
     .reduce((total, shift) => total + hours(shift), 0);
 
@@ -102,7 +98,7 @@ export default function ShiftPlanner({
   const shiftsByDate = useMemo(() => {
     const map = new Map<string, PlannerShift[]>();
     shifts.forEach(shift => {
-      const key = dateKey(new Date(shift.startsAt), shift.timezone || "UTC");
+      const key = dateKey(new Date(shift.startsAt));
       map.set(key, [...(map.get(key) || []), shift]);
     });
     return map;
@@ -146,7 +142,7 @@ export default function ShiftPlanner({
       <article className="panel planner-calendar">
         <div className="planner-toolbar">
           <div>
-            <p className="eyebrow">{role === "employer" ? "WORKFORCE COVERAGE" : "MY WORK SCHEDULE"}</p>
+            <p className="eyebrow">{role === "employer" ? "SHIFT CALENDAR" : "MY WORK SCHEDULE"}</p>
             <h3>{view === "month" ? monthTitle : weekTitle}</h3>
           </div>
           <div className="planner-controls">
@@ -165,7 +161,7 @@ export default function ShiftPlanner({
             if (!day) return <div className="planner-day planner-day-empty" key={`empty-${index}`} />;
             const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
             const events = shiftsByDate.get(key) || [];
-            const isToday = dateKey(new Date(), "UTC") === key;
+            const isToday = dateKey(new Date()) === key;
             return <div className={`planner-day ${isToday ? "planner-day-today" : ""}`} key={key}>
               <div className="planner-day-number">{day.getDate()}</div>
               <div className="planner-events">
@@ -173,7 +169,7 @@ export default function ShiftPlanner({
                   <button type="button" key={shift.id} title={`${shift.title} · ${shiftTime(shift)}`}
                     className={`planner-event status-${(shift.status || "draft").toLowerCase()} ${(selectedId || activeId) === shift.id ? "is-selected" : ""}`}
                     onClick={() => select(shift)}>
-                    <span>{shift.title}</span><small>{new Date(shift.startsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</small>
+                    <span>{shift.title}</span><small>{new Intl.DateTimeFormat(undefined, { timeZone: shift.timezone || "UTC", hour: "numeric", minute: "2-digit" }).format(new Date(shift.startsAt))}</small>
                   </button>
                 ))}
                 {events.length > (view === "month" ? 3 : 8) && <span className="planner-more">+{events.length - (view === "month" ? 3 : 8)} more</span>}
