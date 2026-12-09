@@ -36,6 +36,29 @@ public class WorkerService {
         return result;
     }
 
+    public List<Map<String,Object>> listMyAssignments(Authentication auth) {
+        UUID userId = identity.resolveOrCreate(auth);
+        return jdbc.queryForList("""
+            SELECT a.id AS "assignmentId", a.shift_demand_id AS "demandId",
+                   a.status AS "assignmentStatus", a.starts_at AS "startsAt", a.ends_at AS "endsAt",
+                   d.role_title AS "roleTitle", d.description, d.timezone, d.headcount,
+                   d.hourly_pay_amount AS "hourlyPayAmount", d.currency_code AS "currencyCode",
+                   e.display_name AS "employerName", l.name AS "locationName",
+                   ar.id AS "attendanceId", ar.status AS "attendanceStatus",
+                   ar.clocked_in_at AS "clockedInAt", ar.clocked_out_at AS "clockedOutAt",
+                   ar.worked_minutes AS "workedMinutes", ar.regular_minutes AS "regularMinutes",
+                   ar.overtime_minutes AS "overtimeMinutes", ar.total_pay AS "totalPay"
+            FROM shift_assignments a
+            JOIN worker_profiles w ON w.id=a.worker_id
+            JOIN shift_demands d ON d.id=a.shift_demand_id
+            JOIN employer_accounts e ON e.id=d.employer_id
+            JOIN employer_locations l ON l.id=d.location_id
+            LEFT JOIN attendance_records ar ON ar.shift_assignment_id=a.id
+            WHERE w.user_id=? AND w.status='ACTIVE'
+            ORDER BY a.starts_at DESC LIMIT 250
+            """, userId);
+    }
+
     @Transactional
     public Map<String, Object> setMarketplaceVisibility(Authentication auth, boolean visible) {
         UUID userId = identity.resolveOrCreate(auth);
