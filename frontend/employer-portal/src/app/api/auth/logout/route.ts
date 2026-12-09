@@ -16,6 +16,8 @@ export async function POST(request: NextRequest) {
   const headers = new Headers();
   const cookie = request.headers.get("cookie");
   if (cookie) headers.set("Cookie", cookie);
+  const csrfToken = request.headers.get("x-xsrf-token");
+  if (csrfToken) headers.set("X-XSRF-TOKEN", csrfToken);
   const upstream = await fetch(new URL("/logout", apiBase), {
     method: "POST", headers, cache: "no-store", redirect: "manual",
     signal: AbortSignal.timeout(15_000)
