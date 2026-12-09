@@ -55,7 +55,6 @@ public class IdentityService {
      * Returns the authenticated user's own active workspace memberships.
      * This is used only for UI routing; every business API still enforces its own authorization.
      */
-    @Transactional(readOnly = true)
     public Map<String, Object> describe(Authentication authentication) {
         UUID userId = resolveOrCreate(authentication);
         boolean platformAdmin = Boolean.TRUE.equals(jdbc.queryForObject(
