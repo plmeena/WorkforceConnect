@@ -28,6 +28,9 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
   const [locationTenantId,setLocationTenantId]=useState("");
   const [locationEmployerId,setLocationEmployerId]=useState("");
   const [locationName,setLocationName]=useState("");
+  const [workerUserId,setWorkerUserId]=useState("");
+  const [workerFirstName,setWorkerFirstName]=useState("");
+  const [workerLastName,setWorkerLastName]=useState("");
   const [filter,setFilter]=useState("");
 
   async function load() {
@@ -52,6 +55,13 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
     try {
       await api(`/api/v1/admin/tenants/${employerTenantId}/employers`,{method:"POST",body:JSON.stringify({legalName:employerLegalName,displayName:employerDisplayName,businessType:"COMPANY"})});
       setEmployerLegalName("");setEmployerDisplayName("");onNotice("Employer account created","success");void load();
+    } catch(err) {onNotice(err instanceof Error?err.message:"Create failed","error");}
+  }
+  async function createWorker(e:FormEvent) {
+    e.preventDefault();
+    try {
+      await api("/api/v1/admin/workers",{method:"POST",body:JSON.stringify({userId:workerUserId,givenName:workerFirstName,familyName:workerLastName})});
+      setWorkerUserId("");setWorkerFirstName("");setWorkerLastName("");onNotice("Worker profile provisioned","success");void load();
     } catch(err) {onNotice(err instanceof Error?err.message:"Create failed","error");}
   }
   async function createLocation(e:FormEvent) {
@@ -115,6 +125,7 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
       </>:<>
         {section==="tenants"&&<form className="admin-create" onSubmit={createTenant}><strong>Create organization</strong><input value={tenantName} onChange={e=>setTenantName(e.target.value)} placeholder="Organization name" required/><input value={tenantSlug} onChange={e=>setTenantSlug(e.target.value)} placeholder="unique-url-slug" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required/><button className="button button-small" disabled={busy}>Create</button></form>}
         {section==="employers"&&<form className="admin-create" onSubmit={createEmployer}><strong>Create employer</strong><input value={employerTenantId} onChange={e=>setEmployerTenantId(e.target.value)} placeholder="Organization ID" required/><input value={employerLegalName} onChange={e=>setEmployerLegalName(e.target.value)} placeholder="Legal name" required/><input value={employerDisplayName} onChange={e=>setEmployerDisplayName(e.target.value)} placeholder="Display name" required/><button className="button button-small" disabled={busy}>Create</button></form>}
+        {section==="workers"&&<form className="admin-create" onSubmit={createWorker}><strong>Add worker profile</strong><input value={workerUserId} onChange={e=>setWorkerUserId(e.target.value)} placeholder="Existing platform user ID" required/><input value={workerFirstName} onChange={e=>setWorkerFirstName(e.target.value)} placeholder="First name"/><input value={workerLastName} onChange={e=>setWorkerLastName(e.target.value)} placeholder="Last name"/><button className="button button-small" disabled={busy}>Create profile</button></form>}
         {section==="locations"&&<form className="admin-create" onSubmit={createLocation}><strong>Create location</strong><input value={locationTenantId} onChange={e=>setLocationTenantId(e.target.value)} placeholder="Organization ID" required/><input value={locationEmployerId} onChange={e=>setLocationEmployerId(e.target.value)} placeholder="Employer ID" required/><input value={locationName} onChange={e=>setLocationName(e.target.value)} placeholder="Location name" required/><button className="button button-small" disabled={busy}>Create</button></form>}
         <div className="admin-table-tools"><span>{visible.length} records</span><input value={filter} onChange={e=>setFilter(e.target.value)} placeholder={`Search ${titles[section].toLowerCase()}…`}/></div>
         <div className="admin-table-wrap"><table className="admin-table"><thead><tr>{columns[section].map(([label])=><th key={label}>{label}</th>)}<th>Actions</th></tr></thead><tbody>
@@ -124,7 +135,7 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
           </div></td></tr>)}
           {!loading&&visible.length===0&&<tr><td colSpan={columns[section].length+1} className="admin-empty">No records found.</td></tr>}
         </tbody></table>{loading&&<p className="admin-empty">Loading…</p>}</div>
-        {section==="workers"&&<p className="hint">Worker identities are created through the configured identity-provider invitation/onboarding flow. Admins can update, pause, suspend or deactivate provisioned worker profiles here.</p>}
+        {section==="workers"&&<p className="hint">A worker identity must first exist in the identity provider and platform user registry. Enter that existing platform user ID to provision the worker profile. Admins can then edit, pause, suspend or deactivate it.</p>}
         {section==="shifts"&&<p className="hint">Shift demand history is visible platform-wide. Shift creation and detailed scheduling remain in the employer workflow.</p>}
       </>}
     </div>
