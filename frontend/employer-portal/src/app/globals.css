@@ -210,3 +210,43 @@ footer { padding-top: 22px; }
   .candidate-action { flex-direction: column; align-items: flex-end; gap: 6px; }
   footer { flex-direction: column; gap: 6px; }
 }
+
+
+/* Platform administration workspace */
+.admin-workspace { display:grid; grid-template-columns:210px minmax(0,1fr); gap:18px; min-height:620px; margin-top:16px; }
+.admin-nav { background:#172238; color:#e9eff7; border-radius:12px; padding:16px 10px; display:flex; flex-direction:column; gap:5px; }
+.admin-nav-title { color:#9eafc3; font-size:9px; letter-spacing:.13em; font-weight:800; padding:6px 10px 12px; }
+.admin-nav-item { display:flex; justify-content:space-between; align-items:center; text-align:left; color:#c6d1df; border:0; border-radius:7px; background:transparent; padding:10px; font-size:12px; cursor:pointer; }
+.admin-nav-item:hover,.admin-nav-item.selected { background:#263950; color:#fff; }
+.admin-nav-item.selected { box-shadow:inset 3px 0 #36b7a8; }
+.admin-nav-item b { color:#6ce0d0; font-size:18px; }
+.admin-nav-foot { margin-top:auto; padding:14px 10px 5px; color:#9eafc3; font-size:9px; line-height:1.5; }
+.admin-main { min-width:0; }
+.admin-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:2px 0 16px; }
+.admin-heading h2 { margin:3px 0; }
+.admin-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.admin-metric { background:#fff; border:1px solid var(--line); border-radius:10px; padding:15px; display:flex; flex-direction:column; gap:8px; }
+.admin-metric span { color:var(--muted); font-size:10px; }
+.admin-metric strong { font-size:25px; letter-spacing:-.8px; }
+.admin-callout { margin-top:12px; background:#edf7f6; border:1px solid #d7eeeb; border-radius:10px; padding:15px; font-size:12px; }
+.admin-callout p { color:#526579; margin:6px 0 0; line-height:1.6; }
+.admin-quick-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin-top:12px; }
+.admin-quick-links button { display:flex; justify-content:space-between; gap:8px; text-align:left; background:#fff; border:1px solid var(--line); border-radius:9px; padding:13px; color:var(--ink); font-size:12px; cursor:pointer; }
+.admin-quick-links button span { color:var(--teal); font-size:10px; }
+.admin-create { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:11px; background:#fff; border:1px solid var(--line); border-radius:9px; margin-bottom:12px; }
+.admin-create strong { font-size:11px; margin-right:auto; }
+.admin-create input,.admin-table-tools input,.admin-actions select { min-height:33px; border:1px solid var(--line); border-radius:7px; padding:0 9px; font:inherit; font-size:11px; color:var(--ink); background:#fff; }
+.admin-create input { width:190px; }
+.admin-table-tools { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:10px 0; color:var(--muted); font-size:10px; }
+.admin-table-tools input { width:min(280px,60%); }
+.admin-table-wrap { overflow:auto; background:#fff; border:1px solid var(--line); border-radius:10px; }
+.admin-table { width:100%; border-collapse:collapse; white-space:nowrap; font-size:10px; }
+.admin-table th { background:#f7f9fb; color:#66758a; text-align:left; font-weight:700; padding:11px 10px; border-bottom:1px solid var(--line); }
+.admin-table td { padding:10px; border-bottom:1px solid #edf0f4; color:#334258; max-width:230px; overflow:hidden; text-overflow:ellipsis; }
+.admin-table tr:last-child td { border-bottom:0; }
+.admin-actions { display:flex; align-items:center; gap:8px; }
+.admin-actions select { min-height:28px; max-width:118px; font-size:10px; }
+.danger-text { color:#b54747; }
+.admin-empty { text-align:center; padding:25px!important; color:var(--muted)!important; }
+@media(max-width:850px) { .admin-workspace { grid-template-columns:1fr; } .admin-nav { flex-direction:row; flex-wrap:wrap; } .admin-nav-title,.admin-nav-foot { display:none; } .admin-nav-item { flex:1 1 130px; } }
+@media(max-width:560px) { .admin-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .admin-quick-links { grid-template-columns:1fr; } .admin-create { align-items:stretch; } .admin-create input { width:100%; } .admin-create strong { width:100%; } .admin-heading { align-items:flex-start; } }
