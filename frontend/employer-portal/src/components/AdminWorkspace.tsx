@@ -22,6 +22,12 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
   const [loading,setLoading]=useState(false);
   const [tenantName,setTenantName]=useState("");
   const [tenantSlug,setTenantSlug]=useState("");
+  const [employerTenantId,setEmployerTenantId]=useState("");
+  const [employerLegalName,setEmployerLegalName]=useState("");
+  const [employerDisplayName,setEmployerDisplayName]=useState("");
+  const [locationTenantId,setLocationTenantId]=useState("");
+  const [locationEmployerId,setLocationEmployerId]=useState("");
+  const [locationName,setLocationName]=useState("");
   const [filter,setFilter]=useState("");
 
   async function load() {
@@ -39,6 +45,20 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
     try {
       await api("/api/v1/admin/tenants",{method:"POST",body:JSON.stringify({name:tenantName,slug:tenantSlug})});
       setTenantName("");setTenantSlug("");onNotice("Organization created","success");void load();
+    } catch(err) {onNotice(err instanceof Error?err.message:"Create failed","error");}
+  }
+  async function createEmployer(e:FormEvent) {
+    e.preventDefault();
+    try {
+      await api(`/api/v1/admin/tenants/${employerTenantId}/employers`,{method:"POST",body:JSON.stringify({legalName:employerLegalName,displayName:employerDisplayName,businessType:"COMPANY"})});
+      setEmployerLegalName("");setEmployerDisplayName("");onNotice("Employer account created","success");void load();
+    } catch(err) {onNotice(err instanceof Error?err.message:"Create failed","error");}
+  }
+  async function createLocation(e:FormEvent) {
+    e.preventDefault();
+    try {
+      await api(`/api/v1/admin/tenants/${locationTenantId}/employers/${locationEmployerId}/locations`,{method:"POST",body:JSON.stringify({name:locationName,countryCode:"US",timezone:"America/Chicago"})});
+      setLocationName("");onNotice("Work location created","success");void load();
     } catch(err) {onNotice(err instanceof Error?err.message:"Create failed","error");}
   }
   async function changeStatus(row:Row,status:string) {
@@ -83,6 +103,8 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
         <div className="admin-quick-links">{sections.slice(1).map(s=><button key={s.id} onClick={()=>setSection(s.id)}>{s.label}<span>Open directory →</span></button>)}</div>
       </>:<>
         {section==="tenants"&&<form className="admin-create" onSubmit={createTenant}><strong>Create organization</strong><input value={tenantName} onChange={e=>setTenantName(e.target.value)} placeholder="Organization name" required/><input value={tenantSlug} onChange={e=>setTenantSlug(e.target.value)} placeholder="unique-url-slug" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required/><button className="button button-small" disabled={busy}>Create</button></form>}
+        {section==="employers"&&<form className="admin-create" onSubmit={createEmployer}><strong>Create employer</strong><input value={employerTenantId} onChange={e=>setEmployerTenantId(e.target.value)} placeholder="Organization ID" required/><input value={employerLegalName} onChange={e=>setEmployerLegalName(e.target.value)} placeholder="Legal name" required/><input value={employerDisplayName} onChange={e=>setEmployerDisplayName(e.target.value)} placeholder="Display name" required/><button className="button button-small" disabled={busy}>Create</button></form>}
+        {section==="locations"&&<form className="admin-create" onSubmit={createLocation}><strong>Create location</strong><input value={locationTenantId} onChange={e=>setLocationTenantId(e.target.value)} placeholder="Organization ID" required/><input value={locationEmployerId} onChange={e=>setLocationEmployerId(e.target.value)} placeholder="Employer ID" required/><input value={locationName} onChange={e=>setLocationName(e.target.value)} placeholder="Location name" required/><button className="button button-small" disabled={busy}>Create</button></form>}
         <div className="admin-table-tools"><span>{visible.length} records</span><input value={filter} onChange={e=>setFilter(e.target.value)} placeholder={`Search ${titles[section].toLowerCase()}…`}/></div>
         <div className="admin-table-wrap"><table className="admin-table"><thead><tr>{columns[section].map(([label])=><th key={label}>{label}</th>)}<th>Actions</th></tr></thead><tbody>
           {visible.map((row,i)=><tr key={String(row.id??i)}>{columns[section].map(([label,key])=><td key={key}>{key==="marketplaceVisible"?(row[key]?"Visible":"Hidden"):row[key]===null||row[key]===undefined?"—":String(row[key])}</td>)}<td><div className="admin-actions">
