@@ -315,3 +315,45 @@ footer { padding-top: 22px; }
 .entity-summary-grid strong { font-size:11px; }
 .entity-summary-grid span { color:var(--muted); font-size:11px; }
 @media(max-width:640px) { .entity-summary-grid { grid-template-columns:1fr; } }
+
+
+/* Compact signed-in employer/worker workspace header */
+.shell.is-authenticated .intro { display:none; }
+.shell.is-authenticated .connection {
+  display:flex; align-items:center; justify-content:space-between; gap:14px;
+  margin:8px 0 10px; padding:7px 11px; min-height:42px;
+  border-radius:9px; box-shadow:none;
+}
+.shell.is-authenticated .connection .section-heading { margin:0; flex:0 0 auto; }
+.shell.is-authenticated .connection .section-heading > div { display:none; }
+.shell.is-authenticated .connection .section-heading .status { font-size:10px; padding:5px 9px; }
+.shell.is-authenticated .connection-form { flex:1; justify-content:flex-end; gap:8px; }
+.shell.is-authenticated .connection-form > .subtle,
+.shell.is-authenticated .connection .hint,
+.shell.is-authenticated .connection > .subtle { display:none; }
+.shell.is-authenticated .connection-form .auth-controls { justify-content:flex-end; }
+.shell.is-authenticated .connection-form .button { min-height:29px; padding:0 10px; }
+.shell.is-authenticated .tabs { top:62px; }
+.shell.is-authenticated .notice { margin:7px 0; padding:7px 10px; }
+.shell.is-authenticated .workspace { padding-top:8px; }
+.shell.is-authenticated .workspace > .section-heading { margin-bottom:9px; }
+.shell.is-authenticated .workspace > .section-heading h2 { font-size:16px; }
+.shell.is-authenticated .workspace > .section-heading .eyebrow { margin-bottom:2px; }
+.shell.is-authenticated .assumed-entity-summary { margin-bottom:9px; padding:11px 13px; }
+.shell.is-authenticated .assumed-entity-summary .entity-summary-grid { gap:10px; }
+.shell.is-authenticated .grid { gap:10px; }
+.shell.is-authenticated .panel { padding:13px; }
+.shell.is-authenticated footer { padding-top:14px; }
+@media (max-width:680px) {
+  .shell.is-authenticated .connection { min-height:38px; gap:7px; padding:6px 8px; }
+  .shell.is-authenticated .connection-form { flex:1; min-width:0; }
+  .shell.is-authenticated .connection-form .auth-controls { justify-content:flex-end; }
+  .shell.is-authenticated .tabs { top:56px; }
+  .shell.is-authenticated .tab { padding:9px 10px; font-size:11px; }
+  .shell.is-authenticated .workspace > .section-heading { align-items:center; }
+  .shell.is-authenticated .workspace > .section-heading h2 { font-size:15px; }
+}
+@media (max-width:420px) {
+  .shell.is-authenticated .connection .status { font-size:9px; padding:4px 7px; }
+  .shell.is-authenticated .connection-form .button { font-size:10px; min-height:27px; }
+}
