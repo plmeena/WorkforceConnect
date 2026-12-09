@@ -53,7 +53,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     }
   }
 
-  for (const name of ["content-type", "x-request-id"]) {
+  for (const name of ["content-type", "x-request-id", "x-xsrf-token"]) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
@@ -64,7 +64,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     signal: AbortSignal.timeout(30_000)
   });
   const responseHeaders = new Headers();
-  for (const name of ["content-type", "content-disposition", "x-request-id"]) {
+  for (const name of ["content-type", "content-disposition", "x-request-id", "set-cookie"]) {
     const value = upstream.headers.get(name);
     if (value) responseHeaders.set(name, value);
   }
