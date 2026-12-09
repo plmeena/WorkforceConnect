@@ -79,7 +79,7 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
     if(!target) return;
     setAssumeLoading(true);
     try {
-      const response=await fetch("/api/local-assume",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({userId:target.userId,contextType:target.contextType})});
+      const response=await fetch("/api/local-assume",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({userId:target.userId,contextType:target.contextType,tenantId:target.tenantId??null})});
       const body=await response.json() as {message?:string};
       if(!response.ok) throw new Error(body.message??"Unable to assume selected identity");
       window.location.assign("/");
