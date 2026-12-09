@@ -1,0 +1,197 @@
+package com.workforceconnect.platform.admin;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import com.workforceconnect.platform.identity.IdentityService;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class PlatformAdminService {
+    private final JdbcTemplate jdbc;
+    private final PlatformAdminAccessService access;
+
+    public PlatformAdminService(JdbcTemplate jdbc, PlatformAdminAccessService access) {
+        this.jdbc = jdbc;
+        this.access = access;
+    }
+
+    public Map<String, Object> overview(Authentication auth) {
+        access.requirePlatformAdmin(auth);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("tenantCount", count("SELECT count(*) FROM tenants"));
+        result.put("activeTenantCount", count("SELECT count(*) FROM tenants WHERE status = 'ACTIVE'"));
+        result.put("employerCount", count("SELECT count(*) FROM employer_accounts"));
+        result.put("locationCount", count("SELECT count(*) FROM employer_locations"));
+        result.put("workerCount", count("SELECT count(*) FROM worker_profiles"));
+        result.put("activeWorkerCount", count("SELECT count(*) FROM worker_profiles WHERE status = 'ACTIVE'"));
+        result.put("shiftDemandCount", count("SELECT count(*) FROM shift_demands"));
+        result.put("activeShiftDemandCount", count("SELECT count(*) FROM shift_demands WHERE status IN ('PUBLISHED','OPEN','PARTIALLY_FILLED')"));
+        return result;
+    }
+
+    public List<Map<String, Object>> tenants(Authentication auth) {
+        access.requirePlatformAdmin(auth);
+        return jdbc.queryForList("""
+            SELECT t.id, t.name, t.slug, t.status, t.created_at AS "createdAt",
+                   count(DISTINCT e.id) AS "employerCount",
+                   count(DISTINCT l.id) AS "locationCount"
+            FROM tenants t
+            LEFT JOIN employer_accounts e ON e.tenant_id = t.id
+            LEFT JOIN employer_locations l ON l.tenant_id = t.id
+            GROUP BY t.id ORDER BY t.created_at DESC
+            """);
+    }
+
+    public List<Map<String, Object>> employers(Authentication auth) {
+        access.requirePlatformAdmin(auth);
+        return jdbc.queryForList("""
+            SELECT e.id, e.tenant_id AS "tenantId", t.name AS "tenantName",
+                   e.legal_name AS "legalName", e.display_name AS "displayName",
+                   e.business_type AS "businessType", e.status,
+                   count(DISTINCT l.id) AS "locationCount"
+            FROM employer_accounts e JOIN tenants t ON t.id = e.tenant_id
+            LEFT JOIN employer_locations l ON l.employer_id = e.id
+            GROUP BY e.id, t.name ORDER BY e.created_at DESC
+            """);
+    }
+
+    public List<Map<String, Object>> locations(Authentication auth) {
+        access.requirePlatformAdmin(auth);
+        return jdbc.queryForList("""
+            SELECT l.id, l.tenant_id AS "tenantId", l.employer_id AS "employerId",
+                   t.name AS "tenantName", e.display_name AS "employerName",
+                   l.name, l.city, l.region, l.postal_code AS "postalCode",
+                   l.country_code AS "countryCode", l.timezone, l.status
+            FROM employer_locations l
+            JOIN tenants t ON t.id = l.tenant_id
+            JOIN employer_accounts e ON e.id = l.employer_id
+            ORDER BY l.created_at DESC
+            """);
+    }
+
+    public List<Map<String, Object>> workers(Authentication auth) {
+        access.requirePlatformAdmin(auth);
+        return jdbc.queryForList("""
+            SELECT w.id, w.user_id AS "userId", u.email,
+                   concat_ws(' ', w.given_name, w.family_name) AS "displayName",
+                   w.given_name AS "givenName", w.family_name AS "familyName",
+                   w.phone_e164 AS "phoneE164", w.home_postal_code AS "homePostalCode",
+                   w.preferred_travel_distance_km AS "preferredTravelDistanceKm",
+                   w.status, w.marketplace_visible AS "marketplaceVisible",
+                   w.created_at AS "createdAt",
+                   COALESCE(string_agg(DISTINCT s.name, ', '), '') AS skills
+            FROM worker_profiles w JOIN platform_users u ON u.id = w.user_id
+            LEFT JOIN worker_skills ws ON ws.worker_id = w.id
+            LEFT JOIN skills s ON s.id = ws.skill_id
+            GROUP BY w.id, u.email ORDER BY w.created_at DESC
+            """);
+    }
+
+    public List<Map<String, Object>> shifts(Authentication auth) {
+        access.requirePlatformAdmin(auth);
+        return jdbc.queryForList("""
+            SELECT d.id, d.tenant_id AS "tenantId", t.name AS "tenantName",
+                   d.employer_id AS "employerId", e.display_name AS "employerName",
+                   d.location_id AS "locationId", d.role_title AS "roleTitle",
+                   d.starts_at AS "startsAt", d.ends_at AS "endsAt",
+                   d.headcount, d.status, d.timezone
+            FROM shift_demands d
+            JOIN tenants t ON t.id = d.tenant_id
+            JOIN employer_accounts e ON e.id = d.employer_id
+            ORDER BY d.created_at DESC LIMIT 500
+            """);
+    }
+
+    @Transactional
+    public Map<String, Object> createTenant(Authentication auth, String name, String slug) {
+        UUID actor = access.requirePlatformAdmin(auth);
+        Map<String, Object> created = jdbc.queryForMap(
+            "INSERT INTO tenants(name, slug) VALUES (?, ?) RETURNING id, name, slug, status",
+            name, slug);
+        audit(actor, null, "PLATFORM_TENANT_CREATED", "TENANT", (UUID) created.get("id"));
+        return created;
+    }
+
+    @Transactional
+    public Map<String, Object> updateTenant(Authentication auth, UUID id, String name, String status) {
+        UUID actor = access.requirePlatformAdmin(auth);
+        Map<String, Object> updated = jdbc.queryForMap("""
+            UPDATE tenants SET name = COALESCE(?, name), status = COALESCE(?, status), updated_at = now()
+            WHERE id = ? RETURNING id, name, slug, status
+            """, name, status, id);
+        audit(actor, null, "PLATFORM_TENANT_UPDATED", "TENANT", id);
+        return updated;
+    }
+
+    @Transactional
+    public Map<String, Object> updateEmployer(Authentication auth, UUID id, String legalName,
+            String displayName, String status) {
+        UUID actor = access.requirePlatformAdmin(auth);
+        Map<String, Object> updated = jdbc.queryForMap("""
+            UPDATE employer_accounts SET legal_name = COALESCE(?, legal_name),
+              display_name = COALESCE(?, display_name), status = COALESCE(?, status), updated_at = now()
+            WHERE id = ? RETURNING id, tenant_id AS "tenantId", legal_name AS "legalName",
+              display_name AS "displayName", business_type AS "businessType", status
+            """, legalName, displayName, status, id);
+        audit(actor, null, "PLATFORM_EMPLOYER_UPDATED", "EMPLOYER", id);
+        return updated;
+    }
+
+    @Transactional
+    public Map<String, Object> updateLocation(Authentication auth, UUID id, String name,
+            String city, String region, String postalCode, String timezone, String status) {
+        UUID actor = access.requirePlatformAdmin(auth);
+        Map<String, Object> updated = jdbc.queryForMap("""
+            UPDATE employer_locations SET name = COALESCE(?, name), city = COALESCE(?, city),
+              region = COALESCE(?, region), postal_code = COALESCE(?, postal_code),
+              timezone = COALESCE(?, timezone), status = COALESCE(?, status), updated_at = now()
+            WHERE id = ? RETURNING id, tenant_id AS "tenantId", employer_id AS "employerId",
+              name, city, region, postal_code AS "postalCode", timezone, status
+            """, name, city, region, postalCode, timezone, status, id);
+        audit(actor, null, "PLATFORM_LOCATION_UPDATED", "LOCATION", id);
+        return updated;
+    }
+
+    @Transactional
+    public Map<String, Object> updateWorker(Authentication auth, UUID id, String givenName,
+            String familyName, String phoneE164, String status, Boolean marketplaceVisible) {
+        UUID actor = access.requirePlatformAdmin(auth);
+        Map<String, Object> updated = jdbc.queryForMap("""
+            UPDATE worker_profiles SET given_name = COALESCE(?, given_name),
+              family_name = COALESCE(?, family_name), phone_e164 = COALESCE(?, phone_e164),
+              status = COALESCE(?, status),
+              marketplace_visible = COALESCE(?, marketplace_visible), updated_at = now()
+            WHERE id = ? RETURNING id, user_id AS "userId", given_name AS "givenName",
+              family_name AS "familyName", phone_e164 AS "phoneE164", status,
+              marketplace_visible AS "marketplaceVisible"
+            """, givenName, familyName, phoneE164, status, marketplaceVisible, id);
+        if ("SUSPENDED".equals(status) || "DELETED".equals(status)) {
+            jdbc.update("UPDATE worker_profiles SET marketplace_visible = false WHERE id = ?", id);
+        }
+        audit(actor, null, "PLATFORM_WORKER_UPDATED", "WORKER", id);
+        return updated;
+    }
+
+    @Transactional
+    public void deleteTenant(Authentication auth, UUID id) { updateTenant(auth, id, null, "CLOSED"); }
+    @Transactional
+    public void deleteEmployer(Authentication auth, UUID id) { updateEmployer(auth, id, null, null, "CLOSED"); }
+    @Transactional
+    public void deleteLocation(Authentication auth, UUID id) { updateLocation(auth, id, null, null, null, null, null, "INACTIVE"); }
+    @Transactional
+    public void deleteWorker(Authentication auth, UUID id) { updateWorker(auth, id, null, null, null, "DELETED", false); }
+
+    private long count(String sql) { return jdbc.queryForObject(sql, Long.class); }
+
+    private void audit(UUID actor, UUID tenant, String action, String type, UUID resource) {
+        jdbc.update("""
+            INSERT INTO audit_events(tenant_id, actor_user_id, action, resource_type, resource_id, details)
+            VALUES (?, ?, ?, ?, ?, jsonb_build_object('source', 'platform-admin'))
+            """, tenant, actor, action, type, resource);
+    }
+}
