@@ -29,6 +29,7 @@ export default function Home() {
   const [staffing, setStaffing] = useState<Record<string, unknown> | null>(null);
   const [calendarShifts, setCalendarShifts] = useState<CalendarShift[]>([]);
   const [employerShifts, setEmployerShifts] = useState<CalendarShift[]>([]);
+  const [employerWorkspaceInfo, setEmployerWorkspaceInfo] = useState<{tenant?:Record<string,unknown>;employers?:Array<Record<string,unknown>>;locations?:Array<Record<string,unknown>>}>({});
   const [workerAssignments, setWorkerAssignments] = useState<Array<Record<string, unknown>>>([]);
   const [workerAvailability, setWorkerAvailability] = useState<Array<Record<string, unknown>>>([]);
   const [assumedContext, setAssumedContext] = useState<AssumedContext | null>(null);
@@ -88,6 +89,7 @@ export default function Home() {
   async function hydrateEmployerWorkspace(assumedTenantId: string) {
     setNotice({kind:"info",text:"Loading the selected employer workspace and its shifts…"});
     const workspace = await api<{tenant:Record<string,unknown>;employers:Array<Record<string,unknown>>;locations:Array<Record<string,unknown>>;shifts:CalendarShift[]}>("/api/v1/tenants/"+assumedTenantId+"/shift-demands/workspace");
+    setEmployerWorkspaceInfo({tenant:workspace.tenant,employers:workspace.employers,locations:workspace.locations});
     setTenantId(assumedTenantId);
     sessionStorage.setItem("wc-tenant-id",assumedTenantId);
     const firstEmployer = workspace.employers?.[0];
@@ -252,6 +254,10 @@ export default function Home() {
       {mode === "admin" ? <AdminWorkspace busy={busy} onNotice={(text, kind) => setNotice({text,kind})} /> : mode === "employer" ? (
         <section className="workspace">
           <div className="section-heading"><div><p className="eyebrow">EMPLOYER OPERATIONS</p><h2>Build your staffing plan</h2></div><span className="pill">Employer portal</span></div>
+          {assumedContext?.contextType==="EMPLOYER"&&<article className="panel assumed-entity-summary">
+            <div className="section-heading"><div><p className="eyebrow">ASSUMED EMPLOYER ACCOUNT</p><h3>{String(employerWorkspaceInfo.tenant?.name??"Organization workspace")}</h3></div><span className="status status-ready">{String(employerWorkspaceInfo.tenant?.status??"ACTIVE")}</span></div>
+            <div className="entity-summary-grid"><div><strong>Employer accounts</strong>{(employerWorkspaceInfo.employers??[]).map(item=><span key={String(item.id)}>{String(item.displayName)} · {String(item.legalName??"")} ({String(item.status)})</span>)}</div><div><strong>Locations</strong>{(employerWorkspaceInfo.locations??[]).map(item=><span key={String(item.id)}>{String(item.name)} · {String(item.city??"")} {String(item.region??"")} · {String(item.timezone)}</span>)}</div></div>
+          </article>}
           <div className="grid">
             <article className="panel">
               <Step number="01" title="Create your organization" description="Set up the tenant that owns your workforce operations." />
@@ -362,7 +368,7 @@ export default function Home() {
               <div className="button-row"><button className="button" disabled={!configured || busy} onClick={() => setVisibility(true)}>Make me discoverable</button><button className="button button-secondary" disabled={!configured || busy} onClick={() => setVisibility(false)}>Pause discovery</button></div>
               <div className="divider" />
               <button className="button button-secondary" disabled={!configured || busy} onClick={loadOffers}>Refresh my shift offers</button>
-              {offers.map((offer, index) => <div className="offer" key={String(offer.offerId ?? index)}><div><strong>{String(offer.roleTitle ?? offer.shiftTitle ?? "Shift offer")}</strong><p>{String(offer.startsAt ?? "")} · {String(offer.status ?? "PENDING")}</p></div><div className="button-row"><button className="button button-small" disabled={busy} onClick={() => respondOffer(String(offer.offerId), true)}>Accept</button><button className="button button-small button-secondary" disabled={busy} onClick={() => respondOffer(String(offer.offerId), false)}>Decline</button></div></div>)}
+              {offers.map((offer, index) => <div className="offer" key={String(offer.offerId ?? index)}><div><strong>{String(offer.roleTitle ?? offer.shiftTitle ?? "Shift offer")}</strong><p>{String(offer.employerName??"Employer")} · {String(offer.locationName??"Location")}</p><p>{formatShiftRange(String(offer.startsAt??""),String(offer.endsAt??""),String(offer.timezone??"UTC"))} · {String(offer.status ?? "PENDING")}</p><p>{offer.hourlyPayAmount==null?"Pay not set":String(offer.currencyCode??"USD")+" "+String(offer.hourlyPayAmount)+"/hr"}</p></div>{String(offer.status)==="OFFERED"&&<div className="button-row"><button className="button button-small" disabled={busy} onClick={() => respondOffer(String(offer.offerId), true)}>Accept</button><button className="button button-small button-secondary" disabled={busy} onClick={() => respondOffer(String(offer.offerId), false)}>Decline</button></div>}</div>)}
             </article>
           </div>
           <article className="panel shift-details-card worker-shift-details">
