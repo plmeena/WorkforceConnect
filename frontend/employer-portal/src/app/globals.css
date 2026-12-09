@@ -308,3 +308,10 @@ footer { padding-top: 22px; }
 .availability-summary strong { width:100%; }
 .availability-summary span { padding:5px 8px; border-radius:6px; background:var(--surface-muted, #f3f5f7); color:var(--muted); }
 .worker-shift-details { margin-top:14px; }
+
+.assumed-entity-summary { margin-bottom:14px; }
+.entity-summary-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.entity-summary-grid > div { display:grid; gap:6px; align-content:start; }
+.entity-summary-grid strong { font-size:11px; }
+.entity-summary-grid span { color:var(--muted); font-size:11px; }
+@media(max-width:640px) { .entity-summary-grid { grid-template-columns:1fr; } }
