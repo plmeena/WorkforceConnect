@@ -153,7 +153,7 @@ export default function WorkerHome(){
   const nav=(section:typeof activeSection,label:string)=><Pressable style={[styles.tab,activeSection===section&&styles.tabActive]} onPress={()=>setActiveSection(section)}><Text style={[styles.tabText,activeSection===section&&styles.tabTextActive]}>{label}</Text></Pressable>;
 
   return <SafeAreaView style={styles.safe}><ScrollView contentContainerStyle={styles.container}>
-    <View style={styles.brandRow}><View style={styles.mark}><Text style={styles.markText}>W</Text></View><Text style={styles.brand}>Workforce<Text style={styles.brandAccent}>Connect</Text></Text></View>
+    <View style={styles.brandRow}><View style={styles.mark}><Text style={styles.markText}>WAT</Text></View><Text style={styles.brand}>Work<Text style={styles.brandAccent}>AnyTime</Text></Text></View>
     <Text style={styles.eyebrow}>WORKER APP</Text><Text style={styles.title}>Your work, on your schedule.</Text>
     <Text style={styles.subtitle}>Manage your profile, availability and shift offers in one place.</Text>
     <View style={styles.status}><Text style={styles.statusText}>{message}</Text></View>
@@ -208,7 +208,7 @@ export default function WorkerHome(){
       </>}
       <Pressable style={styles.secondaryWide} onPress={signOut}><Text style={styles.secondaryText}>Sign out</Text></Pressable>
     </>}
-    <Text style={styles.footer}>Your profile and availability are under your control. Eligibility and shift assignment decisions are enforced by WorkforceConnect APIs.</Text>
+    <Text style={styles.footer}>Your profile and availability are under your control. WorkAnyTime is powered by WorkforceConnect. Eligibility and shift assignment decisions are enforced by its APIs.</Text>
   </ScrollView></SafeAreaView>;
 }
 
