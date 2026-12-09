@@ -101,6 +101,7 @@ export OIDC_DEFAULT_REGISTRATION_ID=primary
 export OIDC_ISSUER_URI="https://accounts.google.com"
 export OIDC_CLIENT_ID="your-oidc-web-client-id"
 export OIDC_CLIENT_SECRET="your-oidc-web-client-secret"
+export OIDC_CLIENT_AUTH_METHOD=client_secret_basic
 export WORKFORCECONNECT_WEB_BASE_URL="http://localhost:3000"
 mvn spring-boot:run
 ```
