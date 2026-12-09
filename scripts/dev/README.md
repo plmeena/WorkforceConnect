@@ -1,6 +1,6 @@
 # macOS development setup
 
-This bootstrap supports the WorkforceConnect Java 25/Spring Boot API, Next.js employer portal, Expo worker app, PostgreSQL and Okta OIDC development configuration.
+This bootstrap supports the WorkforceConnect Java 25/Spring Boot API, Next.js employer portal, Expo worker app, PostgreSQL and Google OIDC development configuration.
 
 ## Requirements
 
@@ -11,7 +11,7 @@ This bootstrap supports the WorkforceConnect Java 25/Spring Boot API, Next.js em
 - Java 25 and Maven
 - Node.js 22 and npm
 - Docker Desktop
-- An Okta organization with a custom authorization server and two OIDC applications (Web and Native)
+- Optional Google Cloud project and OAuth Web client for hosted browser sign-in
 
 ## One-command setup
 
@@ -34,7 +34,7 @@ Start the local PostgreSQL container as part of setup with:
 
 If Docker Desktop is not running, launch it and run the printed Docker Compose command.
 
-## Okta configuration
+## Google OIDC configuration
 
 The script copies example files only when the target does not already exist:
 
@@ -42,17 +42,11 @@ The script copies example files only when the target does not already exist:
 - `frontend/worker-mobile/.env`
 - `backend/.env`
 
-It never overwrites an existing local environment file and does not create Okta applications or credentials.
+It never overwrites an existing local environment file and does not create Google OAuth clients or credentials.
 
-Configure the same custom authorization server issuer and API audience for all clients. For the default Okta authorization server, the usual values are:
+For hosted browser sign-in, create a Google OAuth client of type **Web application** and register the exact callback URI `http://localhost:8080/login/oauth2/code/google`. Keep the client ID and secret in `backend/.env` only; Spring Boot handles the OIDC callback and session. See [Google OIDC with Spring Security](../../docs/security/google-oidc-spring-security-setup.md).
 
-- Issuer: `https://{yourOktaDomain}/oauth2/default`
-- Audience: `api://default`
-
-Use the Web Application client ID and secret only in the employer portal server environment. Use the Native Application client ID in the mobile app; a native app is a public client and must not have a client secret. Do not commit local env files or paste secrets into source control.
-
-See [Okta identity-provider setup](../../docs/security/okta-identity-provider-setup.md) for redirect URIs, grants, PKCE, issuer/audience and production guidance.
-
+For everyday local development, no Google account/client is required: use the explicit local profile and local portal bypass described below. The worker native app currently needs a provider that issues JWT API access tokens; Google native sign-in awaits the backend token-exchange implementation.
 ## Start the stack
 
 ### 1. Start Docker Desktop and PostgreSQL
@@ -69,8 +63,6 @@ Database defaults are local-only: database `workforceconnect`, user `workforceco
 Export the values from `backend/.env` (or configure them in your IDE/run configuration). At minimum:
 
 ```bash
-export OIDC_ISSUER_URI="https://{yourOktaDomain}/oauth2/default"
-export OIDC_AUDIENCE="api://default"
 export DATABASE_URL="jdbc:postgresql://localhost:5432/workforceconnect"
 export DATABASE_USERNAME="workforceconnect"
 export DATABASE_PASSWORD="workforceconnect"
@@ -79,7 +71,7 @@ cd backend
 mvn spring-boot:run
 ```
 
-The API starts at `http://localhost:8080`. Flyway runs the database migrations on startup. The API requires a valid Okta access token for protected endpoints.
+The API starts at `http://localhost:8080`. Flyway runs the database migrations on startup. The API uses the Spring Security browser session for portal requests. Optional bearer-token validation is enabled only when a separate JWT issuer/audience is configured for native/API clients.
 
 ### 3. Start employer portal
 
@@ -90,7 +82,7 @@ cd frontend/employer-portal
 npm run dev
 ```
 
-Open `http://localhost:3000`. Ensure `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, issuer, web client ID/secret, audience and backend URL are configured in `.env.local`.
+Open `http://localhost:3000`. Ensure `WORKFORCECONNECT_API_BASE_URL` is configured in `.env.local`. Google client credentials belong only in the backend environment; Next.js does not manage provider tokens.
 
 ### 4. Start worker mobile app
 
@@ -273,7 +265,7 @@ The Java runtime path assumes \`JAVA_HOME\` points to JDK 25. Treat workspace se
 
 Open the integrated terminal with \`Ctrl+\`\` (Control + backtick). Use separate terminal tabs for PostgreSQL, backend, employer portal and Expo so logs remain visible. Use the Source Control view to inspect diffs, stage selected files and commit. Do not stage environment files or secrets.
 
-## Local development without Okta
+## Local development without an external identity provider
 
 For a local-only workflow, the backend and employer portal can run with a synthetic developer identity. No Okta tenant, client ID or client secret is needed for these two components.
 
@@ -307,17 +299,17 @@ For a local-only workflow, the backend and employer portal can run with a synthe
 
 The backend and portal use the fixed synthetic identity `local-dev-user`. The first tenant created under this identity is owned by that user. Tenant membership and role checks remain active; this is not a tenant authorization bypass.
 
-**Security boundary:** the backend bypass is activated only by `SPRING_PROFILES_ACTIVE=local`. The portal bypass requires both environment flags and is blocked when `NODE_ENV=production`. Never expose this mode to a network, shared development environment, staging or production. Do not commit `.env.local`. The worker mobile app still uses its configured Okta native-app sign-in; this local shortcut currently covers the backend and employer web portal only.
+**Security boundary:** the backend bypass is activated only by `SPRING_PROFILES_ACTIVE=local`. The portal bypass requires both environment flags and is blocked when `NODE_ENV=production`. Never expose this mode to a network, shared development environment, staging or production. Do not commit `.env.local`. The worker mobile app still requires a native OIDC provider that issues JWT API access tokens; this local shortcut currently covers the backend and employer web portal only.
 
-To return to normal Okta authentication, unset `SPRING_PROFILES_ACTIVE` and set both portal bypass flags to `false` (or remove them), then restart the API and portal.
+To use hosted Google sign-in, unset `SPRING_PROFILES_ACTIVE`, configure the Google web client credentials and exact callback URI in the backend environment, and set both portal bypass flags to `false` (or remove them), then restart the API and portal.
 
 ## Troubleshooting
 
 - **Java not found / wrong Java:** confirm `java -version` reports 25. On Apple Silicon Homebrew normally uses `/opt/homebrew`; Intel normally uses `/usr/local`. Restart Terminal after installing Java.
 - **Docker daemon unavailable:** open Docker Desktop and wait for it to finish starting.
 - **Port already in use:** stop the other process using 5432, 8080 or 3000, or adjust local configuration.
-- **Okta invalid issuer/audience:** use the custom authorization server issuer (typically ends in `/oauth2/default`) and make `OIDC_AUDIENCE` exactly match the access token's `aud` claim.
-- **Okta redirect mismatch:** copy the exact callback/redirect URI from the Okta setup guide into the relevant app integration.
+- **Google redirect mismatch:** confirm the exact callback URI `http://localhost:8080/login/oauth2/code/google` is registered for the Google Web client and matches `OIDC_REDIRECT_URI`.
+- **Google invalid client:** verify `GOOGLE_OIDC_CLIENT_ID` and `GOOGLE_OIDC_CLIENT_SECRET` are set on the backend only.
 - **Mobile cannot reach API:** physical devices cannot use the Mac's `localhost`; use the Mac's LAN IP and check firewall/network access.
 
-The script is idempotent for local env files: it does not overwrite files that already exist. It installs software only when explicitly run with `--install`. It does not change macOS security settings, install Xcode itself, provision Okta, create AWS resources or deploy the application.
+The script is idempotent for local env files: it does not overwrite files that already exist. It installs software only when explicitly run with `--install`. It does not change macOS security settings, install Xcode itself, provision Google OAuth clients, create AWS resources or deploy the application.
