@@ -30,7 +30,7 @@ public class PlatformAdminService {
         result.put("workerCount", count("SELECT count(*) FROM worker_profiles"));
         result.put("activeWorkerCount", count("SELECT count(*) FROM worker_profiles WHERE status = 'ACTIVE'"));
         result.put("shiftDemandCount", count("SELECT count(*) FROM shift_demands"));
-        result.put("activeShiftDemandCount", count("SELECT count(*) FROM shift_demands WHERE status IN ('PUBLISHED','OPEN','PARTIALLY_FILLED')"));
+        result.put("activeShiftDemandCount", count("SELECT count(*) FROM shift_demands WHERE status = 'OPEN'"));
         return result;
     }
 
@@ -84,7 +84,9 @@ public class PlatformAdminService {
                    w.preferred_travel_distance_km AS "preferredTravelDistanceKm",
                    w.status, w.marketplace_visible AS "marketplaceVisible",
                    w.created_at AS "createdAt",
-                   COALESCE(string_agg(DISTINCT s.name, ', '), '') AS skills
+                   COALESCE(string_agg(DISTINCT s.name || ' (' || ws.proficiency || ')', ', '), '') AS skills,
+                   COALESCE((SELECT string_agg(DISTINCT concat('D', a.iso_weekday, ' ', a.start_time, '-', a.end_time, ' ', a.timezone), '; ')
+                     FROM worker_availability_rules a WHERE a.worker_id = w.id AND a.status = 'ACTIVE'), '') AS availability
             FROM worker_profiles w JOIN platform_users u ON u.id = w.user_id
             LEFT JOIN worker_skills ws ON ws.worker_id = w.id
             LEFT JOIN skills s ON s.id = ws.skill_id
