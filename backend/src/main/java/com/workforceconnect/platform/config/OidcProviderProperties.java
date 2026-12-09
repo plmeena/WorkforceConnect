@@ -12,7 +12,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties(prefix = "workforceconnect.security.oidc")
 public class OidcProviderProperties {
-    private String defaultRegistrationId = "google";
+    private String defaultRegistrationId = "primary";
     private Map<String, Provider> providers = new LinkedHashMap<>();
 
     public String getDefaultRegistrationId() { return defaultRegistrationId; }
