@@ -26,6 +26,14 @@ export async function POST(request: NextRequest) {
   const response = NextResponse.redirect(new URL("/login", request.url), 303);
   const setCookie = upstream.headers.get("set-cookie");
   if (setCookie) response.headers.append("set-cookie", setCookie);
+  const domain = process.env.SERVER_SERVLET_SESSION_COOKIE_DOMAIN;
+  const cookieOptions = {
+    httpOnly: true, secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const, path: "/", maxAge: 0,
+    ...(domain ? { domain } : {})
+  };
+  response.cookies.set("WATSESSION", "", cookieOptions);
+  response.cookies.set("JSESSIONID", "", cookieOptions);
   response.headers.set("Cache-Control", "no-store");
   return response;
 }
