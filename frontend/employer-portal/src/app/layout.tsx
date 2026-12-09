@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import SessionProvider from "../components/SessionProvider";
+import LocalAssumeBanner from "../components/LocalAssumeBanner";
 
 export const metadata: Metadata = {
   title: "WorkforceConnect",
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body><SessionProvider>{children}</SessionProvider></body></html>;
+  return <html lang="en"><body><SessionProvider><LocalAssumeBanner />{children}</SessionProvider></body></html>;
 }
