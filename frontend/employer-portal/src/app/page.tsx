@@ -244,7 +244,7 @@ export default function Home() {
   }
 
   async function publishDemand() {
-    await run(() => api(`/api/v1/tenants/${tenantId}/shift-demands/${demandId}/publish`, { method: "POST" }), "Shift demand published.");
+    await run(() => api(`/api/v1/tenants/${tenantId}/shift-demands/${demandId}/publish`, { method: "POST" }), "Shift demand published.", () => setEmployerShifts(old => old.map(shift => shift.id === demandId ? { ...shift, status: "OPEN" } : shift)));
   }
 
   async function loadMatches(shiftId: string = demandId) {
@@ -446,7 +446,7 @@ export default function Home() {
             status: String(shift.assignmentStatus ?? ""), location: String(shift.locationName ?? "Location"),
             employer: String(shift.employerName ?? "Employer"), hourlyPayAmount: shift.hourlyPayAmount as number | string | null,
             currencyCode: String(shift.currencyCode ?? "USD"), description: String(shift.description ?? "")
-          })).filter(shift => shift.id && shift.startsAt && shift.endsAt)}))}
+          })).filter(shift => shift.id && shift.startsAt && shift.endsAt)}
             busy={busy} onRespondOffer={respondOffer} />
           <article className="panel worker-availability-panel">
             <div className="section-heading"><div><p className="eyebrow">AVAILABILITY</p><h3>Saved weekly availability</h3></div><span className="pill">{workerAvailability.length} rules</span></div>
