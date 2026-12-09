@@ -112,7 +112,10 @@ export default function Home() {
         const workspaceLoads: Promise<void>[] = [];
         if (roles.includes("EMPLOYER") && memberships[0]?.tenantId) workspaceLoads.push(hydrateEmployerWorkspace(String(memberships[0].tenantId)));
         if (roles.includes("WORKER")) workspaceLoads.push(hydrateWorkerWorkspace());
-        await Promise.all(workspaceLoads);
+        await Promise.all(workspaceLoads).catch(error => {
+          const message = error && typeof error === "object" && "message" in error ? String((error as {message:unknown}).message) : "Workspace data could not be loaded.";
+          if (!cancelled) setNotice({kind:"error",text:message});
+        });
         setBackendAuthStatus("authenticated");
       } catch {
         if (!cancelled) setBackendAuthStatus("unauthenticated");
