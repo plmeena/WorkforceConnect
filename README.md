@@ -1,8 +1,8 @@
-# WorkforceConnect
+# WorkAnyTime
 
-**Intelligent workforce availability, matching and scheduling platform.**
+**WorkAnyTime is the brand. WorkforceConnect is the product platform.**
 
-WorkforceConnect connects organizations that need hourly coverage with people who have the skills, qualifications and availability to fill shifts. Initial focus: retail and restaurants. Healthcare expansion requires separate credentialing, privacy and regulatory readiness.
+WorkAnyTime (WAT), powered by WorkforceConnect, connects organizations that need hourly coverage with people who have the skills, qualifications and availability to fill shifts. Use the public brand spelling **WorkAnyTime**; use **WAT** only in compact UI contexts. Keep WorkforceConnect as the repository, product platform, API and engineering identity. Initial focus: retail and restaurants. Healthcare expansion requires separate credentialing, privacy and regulatory readiness.
 
 ## Product capabilities
 - Employer organizations, locations, roles and staffing demand
