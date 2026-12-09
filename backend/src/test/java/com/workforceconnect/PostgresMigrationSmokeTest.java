@@ -20,7 +20,7 @@ class PostgresMigrationSmokeTest {
         var result=flyway.migrate();
         assertTrue(result.success);
         flyway.validate();
-        assertTrue(flyway.info().current().getVersion().getVersion().equals("9"));
+        assertTrue(flyway.info().current().getVersion().getVersion().equals("10"));
     }
 
     private String required(String name) {
