@@ -1,0 +1,210 @@
+# Mac mini MVP hosting with Cloudflare Tunnel
+
+This runbook hosts the WorkforceConnect employer portal and Spring Boot API on a private Mac mini while publishing only HTTPS hostnames through Cloudflare Tunnel. The public WorkAnyTime marketing site remains on AWS Amplify.
+
+## Target topology
+
+| Public hostname | Origin on the Mac mini | Purpose |
+|---|---|---|
+| `https://workanytime.org` | AWS Amplify / CloudFront | Existing marketing site; do not change |
+| `https://app.workanytime.org` | `http://127.0.0.1:3000` | Employer and platform-admin portal |
+| `https://api.workanytime.org` | `http://127.0.0.1:8080` | API for native worker clients and approved integrations |
+
+PostgreSQL remains local at `127.0.0.1:5432`. Do not create a public hostname or tunnel route for the database. The Next.js server-side BFF calls the API over loopback using `WORKFORCECONNECT_API_BASE_URL=http://127.0.0.1:8080`.
+
+Cloudflare Tunnel makes outbound connections from the Mac mini; it does not require router port forwarding or a public IP. Tunnel connectivity is not user authentication. Okta and the application's authorization checks remain mandatory.
+
+## 0. Public exposure gate — do not skip
+
+**Do not publish the tunnel until every item below is true.**
+
+- [ ] Okta authorization server and confidential Web Application client are provisioned and live sign-in has been tested.
+- [ ] The employer portal's `WORKFORCECONNECT_LOCAL_AUTH_BYPASS` and `NEXT_PUBLIC_WORKFORCECONNECT_LOCAL_AUTH_BYPASS` are explicitly `false`.
+- [ ] Backend is not started with the `local` Spring profile. Use `SPRING_PROFILES_ACTIVE=prod` (or another non-local profile).
+- [ ] `OIDC_ISSUER_URI`, `OIDC_AUDIENCE`, `OIDC_ISSUER_URL`, client ID, client secret and a unique `NEXTAUTH_SECRET` are configured.
+- [ ] A real, non-default database password is configured. The database is bound to loopback only.
+- [ ] Platform-admin accounts are provisioned intentionally; local assume-role / synthetic local identity is not available in this configuration.
+- [ ] Tenant isolation and authorization tests have passed against the non-local security profile.
+- [ ] Encrypted backups exist outside this Mac mini and a restore has been tested.
+- [ ] No secrets, tunnel credentials, production data or customer personal data are committed to Git.
+
+The repository's `local` Spring profile disables JWT validation and supplies a synthetic identity. It is for isolated development only. Never expose it through a public tunnel. If Okta is not yet ready, keep the portal private and continue local development; do not substitute the local bypass.
+
+## 1. Prepare the Mac mini
+
+Install and verify:
+- Git
+- Java 25 (matching `backend/pom.xml`)
+- Maven 3.9+
+- Node.js 20+ and npm
+- Docker Desktop with Docker Compose v2
+- Cloudflared
+
+Example Homebrew installs:
+
+```bash
+brew install git openjdk@25 maven node cloudflared
+```
+
+Install Docker Desktop separately if it is not already installed. Confirm:
+
+```bash
+java -version
+mvn -version
+node --version
+npm --version
+docker compose version
+cloudflared --version
+```
+
+Clone/update the repository:
+
+```bash
+git clone https://github.com/plmeena/WorkforceConnect.git
+cd WorkforceConnect
+git pull origin main
+```
+
+Use Ethernet if possible. Configure macOS not to sleep while the host is powered and on AC power. Keep automatic security updates enabled. A small UPS is recommended.
+
+## 2. Configure private runtime environment
+
+Create a private runtime environment file from the template:
+
+```bash
+cp .env.mini.example .env.mini
+chmod 600 .env.mini
+```
+
+Edit `.env.mini` and replace every placeholder. Do not commit this file.
+
+Required identity settings:
+- `OIDC_ISSUER_URI`: Okta custom authorization server issuer, e.g. `https://YOUR_OKTA_DOMAIN/oauth2/default`.
+- `OIDC_ISSUER_URL`: same issuer for the NextAuth provider.
+- `OIDC_AUDIENCE`: exactly the audience configured in the Okta authorization server.
+- `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`: Okta confidential Web Application client.
+- `NEXTAUTH_SECRET`: generate with `openssl rand -base64 48`.
+- `NEXTAUTH_URL=https://app.workanytime.org`.
+- Both local auth bypass flags must remain `false`.
+
+In the Okta Web Application, register this sign-in redirect URI:
+
+`https://app.workanytime.org/api/auth/callback/workforceconnect`
+
+Register the matching sign-out URI if the Okta app configuration requires one. Configure the authorization server to issue access tokens with the audience matching `OIDC_AUDIENCE`. Confirm the app receives an access token accepted by the API's issuer and audience validators.
+
+Database:
+- Set a strong unique `DATABASE_PASSWORD`.
+- Keep `DATABASE_URL=jdbc:postgresql://127.0.0.1:5432/workforceconnect`.
+- Do not reuse the sample development password from Docker Compose.
+
+## 3. Build and start the application
+
+From the repository root:
+
+```bash
+./scripts/ops/build-mvp.sh
+./scripts/ops/start-mvp.sh
+```
+
+The scripts build the backend and employer portal, start PostgreSQL, then launch the API and portal with logs and PID files under the ignored `.run/` directory.
+
+Useful local checks:
+
+```bash
+curl -fsS http://127.0.0.1:8080/actuator/health
+curl -I http://127.0.0.1:3000
+```
+
+Logs:
+- `.run/backend.log`
+- `.run/employer-portal.log`
+
+Stop app processes:
+
+```bash
+./scripts/ops/stop-mvp.sh
+```
+
+PostgreSQL remains running in Docker. Stop it separately only when needed:
+
+```bash
+docker compose -f infrastructure/docker-compose.yml stop postgres
+```
+
+## 4. Create a named Cloudflare Tunnel
+
+In Cloudflare Zero Trust:
+1. Open **Networks → Tunnels** (menu labels may vary).
+2. Create a **named Cloudflared tunnel**, e.g. `workanytime-mac-mini`.
+3. Select macOS and follow Cloudflare's current install/authentication instructions.
+4. For a locally managed tunnel, authenticate the CLI and create the tunnel:
+
+```bash
+cloudflared tunnel login
+cloudflared tunnel create workanytime-mac-mini
+cloudflared tunnel list
+```
+
+5. Copy `infrastructure/cloudflared/config.yml.example` to `~/.cloudflared/config.yml`.
+6. Replace the tunnel UUID and credentials file path with the exact values created on this Mac.
+7. Route only the two application hostnames:
+
+```bash
+cloudflared tunnel route dns workanytime-mac-mini app.workanytime.org
+cloudflared tunnel route dns workanytime-mac-mini api.workanytime.org
+```
+
+Do not modify the apex `workanytime.org` or existing `www` records. They remain managed by the existing Amplify setup.
+
+8. Start the tunnel in a terminal for the first validation:
+
+```bash
+cloudflared tunnel --config ~/.cloudflared/config.yml run
+```
+
+Keep that terminal open during validation. Once confirmed, install cloudflared as a macOS service using Cloudflare's current macOS service instructions, or configure a LaunchDaemon. Do not store a tunnel token or credentials JSON in this repository.
+
+## 5. Validate from outside the home network
+
+With the application and tunnel running, use an iPhone with Wi-Fi disabled (cellular) or another external network:
+
+```bash
+curl -I https://app.workanytime.org
+curl -i https://api.workanytime.org/actuator/health
+```
+
+Then:
+- Sign in through Okta at `https://app.workanytime.org`.
+- Confirm employer and admin permissions are correct.
+- Confirm unauthenticated API calls to protected endpoints return 401/403.
+- Confirm a tenant cannot read or mutate another tenant's data.
+- Confirm local assume-role endpoints and synthetic local identity cannot be used.
+- Confirm database port 5432 is not reachable from the internet.
+- Confirm the existing marketing site still works at `https://workanytime.org`.
+
+The API health endpoint is intentionally public for uptime checks; it must not expose sensitive environment/configuration data. All business API endpoints must require valid JWTs.
+
+## 6. Operations and recovery
+
+- Keep the Mac mini on AC power and Ethernet; disable automatic sleep while hosting.
+- Configure Docker Desktop to start at login.
+- Configure backend, portal and tunnel services to restart after a crash/reboot. The supplied scripts are manual process starters, not yet a managed launchd deployment.
+- Monitor logs and disk space. Rotate logs before they grow excessively.
+- Back up PostgreSQL to encrypted off-device storage on a schedule; test restore.
+- Apply macOS, Docker, Java, Node and application security updates.
+- If the Mac or home internet is offline, the public app will be unavailable. This is an MVP pilot topology, not high availability.
+- Do not expose ports 3000, 8080 or 5432 directly through router port forwarding.
+- Do not expose database, actuator metrics, debug endpoints, development tools or local admin utilities through the tunnel.
+
+## 7. Cost and scale boundaries
+
+This keeps application compute and PostgreSQL on the Mac mini rather than adding ECS, RDS, NAT Gateway or a load balancer. Cloudflare Tunnel is available on Cloudflare plans, but account-specific Access, WAF and rate-limit features may have separate plan/seat constraints. AWS Amplify usage for the existing marketing site can still incur charges; monitor it separately and keep the AWS budget alert at the desired monthly threshold.
+
+Move to managed hosting when the pilot needs reliable uptime, concurrent load beyond the Mac's capacity, disaster recovery, or formal production/compliance controls. Healthcare workflows require a separate security, privacy and regulatory review before onboarding real patient or workforce health data.
+
+## References
+
+- Cloudflare Tunnel: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
+- Tunnel configuration: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/configure-tunnels/local-management/configuration-file/
+- Okta OIDC: https://developer.okta.com/docs/guides/implement-grant-type/authcode/main/
