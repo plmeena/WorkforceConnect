@@ -185,6 +185,20 @@ public class PlatformAdminService {
     }
 
     @Transactional
+    public Map<String,Object> createWorker(Authentication auth, UUID userId, String givenName, String familyName) {
+        UUID actor = access.requirePlatformAdmin(auth);
+        Map<String,Object> created = jdbc.queryForMap("""
+            INSERT INTO worker_profiles(user_id, given_name, family_name)
+            SELECT id, ?, ? FROM platform_users WHERE id = ?
+            ON CONFLICT (user_id) DO UPDATE SET given_name = EXCLUDED.given_name,
+              family_name = EXCLUDED.family_name, updated_at = now()
+            RETURNING id, user_id AS "userId", given_name AS "givenName", family_name AS "familyName", status
+            """, givenName, familyName, userId);
+        audit(actor, null, "PLATFORM_WORKER_CREATED", "WORKER", (UUID)created.get("id"));
+        return created;
+    }
+
+    @Transactional
     public Map<String, Object> updateWorker(Authentication auth, UUID id, String givenName,
             String familyName, String phoneE164, String status, Boolean marketplaceVisible) {
         UUID actor = access.requirePlatformAdmin(auth);
