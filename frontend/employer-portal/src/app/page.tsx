@@ -9,7 +9,8 @@ import { api, recordId } from "../lib/api";
 type Skill = { code?: string; skillCode?: string; name?: string; category?: string };
 type MatchResult = { candidates?: Array<Record<string, unknown>>; eligibleWorkerCount?: number; evaluatedWorkerCount?: number };
 type Notice = { kind: "success" | "error" | "info"; text: string };
-type CalendarShift = { id: string; roleTitle: string; startsAt: string; endsAt: string; timezone: string; location: string };
+type CalendarShift = { id: string; roleTitle: string; startsAt: string; endsAt: string; timezone: string; location: string; locationName?: string; employerName?: string; status?: string; headcount?: number; hourlyPayAmount?: number | string | null; currencyCode?: string | null; confirmedCount?: number; pendingOfferCount?: number; description?: string; requiredSkills?: string };
+type AssumedContext = { active: boolean; contextType?: "EMPLOYER" | "WORKER" | null; tenantId?: string | null; label?: string | null };
 
 const initialNotice: Notice = { kind: "info", text: "Connect to your WorkforceConnect API to get started." };
 const localAuthEnabled = process.env.NEXT_PUBLIC_WORKFORCECONNECT_LOCAL_AUTH_BYPASS === "true";
@@ -27,6 +28,10 @@ export default function Home() {
   const [matches, setMatches] = useState<MatchResult | null>(null);
   const [staffing, setStaffing] = useState<Record<string, unknown> | null>(null);
   const [calendarShifts, setCalendarShifts] = useState<CalendarShift[]>([]);
+  const [employerShifts, setEmployerShifts] = useState<CalendarShift[]>([]);
+  const [workerAssignments, setWorkerAssignments] = useState<Array<Record<string, unknown>>>([]);
+  const [workerAvailability, setWorkerAvailability] = useState<Array<Record<string, unknown>>>([]);
+  const [assumedContext, setAssumedContext] = useState<AssumedContext | null>(null);
   const [offers, setOffers] = useState<Array<Record<string, unknown>>>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [requiredSkills, setRequiredSkills] = useState<string[]>([]);
@@ -35,12 +40,33 @@ export default function Home() {
   const [profile, setProfile] = useState({ givenName: "", familyName: "", phoneE164: "", homePostalCode: "", preferredTravelDistanceKm: "15" });
 
   useEffect(() => {
-    const savedTenant = sessionStorage.getItem("wc-tenant-id");
-    if (savedTenant) setTenantId(savedTenant);
-    const savedEmployer = sessionStorage.getItem("wc-employer-id");
-    if (savedEmployer) setEmployerId(savedEmployer);
-    const savedLocation = sessionStorage.getItem("wc-location-id");
-    if (savedLocation) setLocationId(savedLocation);
+    let cancelled = false;
+    async function initializeWorkspace() {
+      try {
+        const response = await fetch("/api/local-assume", { cache: "no-store" });
+        const assumed = response.ok ? await response.json() as AssumedContext : null;
+        if (cancelled) return;
+        if (assumed?.active && assumed.contextType) {
+          sessionStorage.removeItem("wc-tenant-id");
+          sessionStorage.removeItem("wc-employer-id");
+          sessionStorage.removeItem("wc-location-id");
+          setAssumedContext(assumed);
+          setMode(assumed.contextType === "WORKER" ? "worker" : "employer");
+          if (assumed.contextType === "EMPLOYER" && assumed.tenantId) await hydrateEmployerWorkspace(assumed.tenantId);
+          if (assumed.contextType === "WORKER") await hydrateWorkerWorkspace();
+          return;
+        }
+      } catch { /* Normal sign-in and manual workspace selection remain available. */ }
+      if (cancelled) return;
+      const savedTenant = sessionStorage.getItem("wc-tenant-id");
+      if (savedTenant) setTenantId(savedTenant);
+      const savedEmployer = sessionStorage.getItem("wc-employer-id");
+      if (savedEmployer) setEmployerId(savedEmployer);
+      const savedLocation = sessionStorage.getItem("wc-location-id");
+      if (savedLocation) setLocationId(savedLocation);
+    }
+    void initializeWorkspace();
+    return () => { cancelled = true; };
   }, []);
 
   const configured = authStatus === "authenticated";
@@ -57,6 +83,55 @@ export default function Home() {
         ? String((error as { message: unknown }).message) : "Unexpected error";
       setNotice({ kind: "error", text: message });
     } finally { setBusy(false); }
+  }
+
+  async function hydrateEmployerWorkspace(assumedTenantId: string) {
+    setNotice({kind:"info",text:"Loading the selected employer workspace and its shifts…"});
+    const workspace = await api<{tenant:Record<string,unknown>;employers:Array<Record<string,unknown>>;locations:Array<Record<string,unknown>>;shifts:CalendarShift[]}>("/api/v1/tenants/"+assumedTenantId+"/shift-demands/workspace");
+    setTenantId(assumedTenantId);
+    sessionStorage.setItem("wc-tenant-id",assumedTenantId);
+    const firstEmployer = workspace.employers?.[0];
+    const firstLocation = workspace.locations?.find(item=>!firstEmployer || item.employerId===firstEmployer.id) ?? workspace.locations?.[0];
+    if(firstEmployer?.id){setEmployerId(String(firstEmployer.id));sessionStorage.setItem("wc-employer-id",String(firstEmployer.id));}
+    if(firstLocation?.id){setLocationId(String(firstLocation.id));sessionStorage.setItem("wc-location-id",String(firstLocation.id));}
+    const shifts = workspace.shifts ?? [];
+    setEmployerShifts(shifts);
+    setCalendarShifts(shifts.map(shift=>({...shift,location:String(shift.locationId??"")})));
+    if(shifts.length>0){
+      setDemandId(shifts[0].id);
+      try {
+        const snapshot=await api<Record<string,unknown>>("/api/v1/tenants/"+assumedTenantId+"/shift-demands/"+shifts[0].id+"/staffing");
+        setStaffing(snapshot);
+      } catch { setStaffing(null); }
+    } else {setDemandId("");setStaffing(null);}
+    setNotice({kind:"success",text:"Loaded "+(workspace.employers?.length??0)+" employer accounts, "+(workspace.locations?.length??0)+" locations and "+shifts.length+" shifts for "+String(workspace.tenant?.name??"this organization")+"."});
+  }
+
+  async function hydrateWorkerWorkspace() {
+    setNotice({kind:"info",text:"Loading the selected worker profile, skills, availability and shift history…"});
+    const [workerProfile, savedSkills, availability, assignments, workerOffers, catalogue] = await Promise.all([
+      api<Record<string,unknown>>("/api/v1/workers/me"),
+      api<Skill[]>("/api/v1/workers/me/skills"),
+      api<Array<Record<string,unknown>>>("/api/v1/workers/me/availability/rules"),
+      api<Array<Record<string,unknown>>>("/api/v1/workers/me/assignments"),
+      api<Array<Record<string,unknown>>>("/api/v1/workers/me/offers"),
+      api<Skill[]>("/api/v1/skills")
+    ]);
+    if(workerProfile.profileExists){
+      setProfile({
+        givenName:String(workerProfile.givenName??""),
+        familyName:String(workerProfile.familyName??""),
+        phoneE164:String(workerProfile.phoneE164??""),
+        homePostalCode:String(workerProfile.homePostalCode??""),
+        preferredTravelDistanceKm:String(workerProfile.preferredTravelDistanceKm??15)
+      });
+    }
+    setWorkerSkills(savedSkills.map(skill=>String(skill.code??"")).filter(Boolean));
+    setSkills(catalogue);
+    setWorkerAvailability(availability);
+    setWorkerAssignments(assignments);
+    setOffers(workerOffers);
+    setNotice({kind:"success",text:"Loaded worker profile, "+savedSkills.length+" skills, "+availability.length+" availability rules and "+assignments.length+" shift assignments."});
   }
 
   async function connect() {
@@ -233,6 +308,19 @@ export default function Home() {
               {staffing && <p className="subtle">Demand status: {String(staffing.status ?? "—")}</p>}
             </article>
             <ShiftCalendar shifts={calendarShifts} />
+            <article className="panel shift-details-card">
+              <div className="section-heading"><div><p className="eyebrow">WORKSPACE DATA</p><h3>Shift details</h3></div><span className="pill">{employerShifts.length} shifts</span></div>
+              {employerShifts.length===0 ? <p className="hint">No shift demands are currently associated with this employer membership.</p> :
+                <div className="shift-detail-list">{employerShifts.map(shift=><div className="shift-detail" key={shift.id}>
+                  <div className="shift-detail-top"><strong>{shift.roleTitle}</strong><span className="status">{shift.status??"—"}</span></div>
+                  <p>{shift.employerName} · {shift.locationName}</p>
+                  <p>{formatShiftRange(shift.startsAt,shift.endsAt,shift.timezone)}</p>
+                  <div className="shift-detail-meta"><span>{shift.headcount??0} workers needed</span><span>{shift.confirmedCount??0} confirmed</span><span>{shift.pendingOfferCount??0} pending offers</span><span>{shift.hourlyPayAmount==null?"Pay not set":String(shift.currencyCode??"USD")+" "+shift.hourlyPayAmount+"/hr"}</span></div>
+                  {shift.description&&<p className="subtle">{shift.description}</p>}
+                  {shift.requiredSkills&&<p className="subtle">Skills: {shift.requiredSkills}</p>}
+                  <button className="button button-secondary button-small" onClick={()=>{setDemandId(shift.id);void api<Record<string,unknown>>("/api/v1/tenants/"+tenantId+"/shift-demands/"+shift.id+"/staffing").then(setStaffing).catch(()=>setStaffing(null));}}>View staffing</button>
+                </div>)}</div>}
+            </article>
           </section>
           {matches && <article className="panel results"><div className="section-heading"><div><p className="eyebrow">DETERMINISTIC MATCHING</p><h3>{matches.eligibleWorkerCount ?? matches.candidates?.length ?? 0} eligible workers</h3></div><span className="pill">Employer controlled</span></div><p className="subtle">Candidates are filtered by required skills, availability and active assignment conflicts. Offers are sent only after an employer action.</p>
             {(matches.candidates ?? []).map((candidate, index) => <div className="candidate" key={String(candidate.workerId ?? index)}><div><strong>{String(candidate.displayName ?? "Eligible worker")}</strong><p>{Array.isArray(candidate.reasons) ? candidate.reasons.join(" · ") : "Eligibility checks passed"}</p></div><div className="candidate-action"><b>{String(candidate.matchScore ?? "—")}/100</b><button className="button button-small" onClick={() => sendOffer(String(candidate.workerId))} disabled={busy}>Send offer</button></div></div>)}
@@ -275,11 +363,33 @@ export default function Home() {
               {offers.map((offer, index) => <div className="offer" key={String(offer.offerId ?? index)}><div><strong>{String(offer.roleTitle ?? offer.shiftTitle ?? "Shift offer")}</strong><p>{String(offer.startsAt ?? "")} · {String(offer.status ?? "PENDING")}</p></div><div className="button-row"><button className="button button-small" disabled={busy} onClick={() => respondOffer(String(offer.offerId), true)}>Accept</button><button className="button button-small button-secondary" disabled={busy} onClick={() => respondOffer(String(offer.offerId), false)}>Decline</button></div></div>)}
             </article>
           </div>
+          <article className="panel shift-details-card worker-shift-details">
+            <div className="section-heading"><div><p className="eyebrow">MY WORK</p><h3>Shift details & history</h3></div><span className="pill">{workerAssignments.length} assignments</span></div>
+            {workerAssignments.length===0 ? <p className="hint">No shift assignments yet. New offers and confirmed shifts will appear here.</p> :
+              <div className="shift-detail-list">{workerAssignments.map((shift,index)=><div className="shift-detail" key={String(shift.assignmentId??index)}>
+                <div className="shift-detail-top"><strong>{String(shift.roleTitle??"Shift")}</strong><span className="status">{String(shift.assignmentStatus??"—")}</span></div>
+                <p>{String(shift.employerName??"Employer")} · {String(shift.locationName??"Location")}</p>
+                <p>{formatShiftRange(String(shift.startsAt??""),String(shift.endsAt??""),String(shift.timezone??"UTC"))}</p>
+                <div className="shift-detail-meta"><span>{shift.hourlyPayAmount==null?"Pay not set":String(shift.currencyCode??"USD")+" "+String(shift.hourlyPayAmount)+"/hr"}</span><span>{shift.attendanceStatus?"Time: "+String(shift.attendanceStatus):"Attendance not started"}</span><span>{shift.workedMinutes==null?"":String(shift.workedMinutes)+" worked minutes"}</span><span>{shift.overtimeMinutes==null?"":String(shift.overtimeMinutes)+" overtime minutes"}</span></div>
+                {shift.description&&<p className="subtle">{String(shift.description)}</p>}
+              </div>)}</div>}
+            <div className="availability-summary"><strong>Saved weekly availability</strong>{workerAvailability.length===0?<p className="hint">No recurring availability rules saved.</p>:workerAvailability.map((rule,index)=><span key={String(rule.id??index)}>Day {String(rule.isoWeekday)} · {String(rule.startTime)}–{String(rule.endTime)} · {String(rule.timezone)}</span>)}</div>
+          </article>
         </section>
       )}
       <footer><span>WorkforceConnect</span><span>Deterministic eligibility · Human-controlled decisions · Tenant-aware APIs</span></footer>
     </main>
   );
+}
+
+function formatShiftRange(startsAt:string,endsAt:string,timeZone:string) {
+  if(!startsAt||!endsAt) return "Schedule not available";
+  try {
+    const date=new Intl.DateTimeFormat(undefined,{timeZone,weekday:"short",month:"short",day:"numeric",year:"numeric"}).format(new Date(startsAt));
+    const time=new Intl.DateTimeFormat(undefined,{timeZone,hour:"numeric",minute:"2-digit"}).format(new Date(startsAt));
+    const end=new Intl.DateTimeFormat(undefined,{timeZone,hour:"numeric",minute:"2-digit"}).format(new Date(endsAt));
+    return date+" · "+time+"–"+end+" ("+timeZone+")";
+  } catch { return startsAt+" – "+endsAt; }
 }
 
 function localDateTimeToIso(value: string, timeZone: string): string {
