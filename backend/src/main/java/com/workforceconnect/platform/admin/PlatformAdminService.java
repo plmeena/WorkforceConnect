@@ -20,6 +20,29 @@ public class PlatformAdminService {
         this.access = access;
     }
 
+    public List<Map<String,Object>> assumableIdentities(Authentication auth) {
+        access.requirePlatformAdmin(auth);
+        return jdbc.queryForList("""
+            SELECT 'EMPLOYER' AS "contextType", m.user_id AS "userId", u.email,
+                   COALESCE(u.display_name, u.email, 'Employer user') AS "displayName",
+                   m.tenant_id AS "tenantId", t.name AS "tenantName", m.role AS "role",
+                   NULL::uuid AS "workerProfileId"
+            FROM tenant_memberships m
+            JOIN platform_users u ON u.id=m.user_id
+            JOIN tenants t ON t.id=m.tenant_id
+            WHERE m.status='ACTIVE' AND u.status='ACTIVE' AND t.status='ACTIVE'
+            UNION ALL
+            SELECT 'WORKER' AS "contextType", w.user_id AS "userId", u.email,
+                   COALESCE(NULLIF(concat_ws(' ',w.given_name,w.family_name),''),u.display_name,u.email,'Worker') AS "displayName",
+                   NULL::uuid AS "tenantId", NULL::varchar AS "tenantName", 'WORKER' AS "role",
+                   w.id AS "workerProfileId"
+            FROM worker_profiles w
+            JOIN platform_users u ON u.id=w.user_id
+            WHERE w.status='ACTIVE' AND u.status='ACTIVE'
+            ORDER BY "contextType", "displayName"
+            """);
+    }
+
     public Map<String, Object> overview(Authentication auth) {
         access.requirePlatformAdmin(auth);
         Map<String, Object> result = new LinkedHashMap<>();
