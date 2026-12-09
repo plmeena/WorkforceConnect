@@ -28,3 +28,28 @@ Configure an OIDC **public/native client** with Authorization Code + PKCE and th
 - Offline-safe UX, accessibility, device testing and app-store build/signing.
 
 The app is a starter, not a store-ready release. Saved profile/skills/availability are loaded through the authenticated worker read endpoints. Profile and availability rules can be created/updated as supported by the API; availability rule editing/deletion is not yet exposed in the app. Configure the backend CORS policy only for web origins; native apps call the API directly. Backend tenant, identity and eligibility controls remain authoritative.
+
+
+## Separate application boundary
+
+The worker app is a separate worker-facing application, independent from the employer web portal.
+
+| Application | Location | Audience | Responsibilities |
+|---|---|---|---|
+| Employer Portal | `frontend/employer-portal` | Employers and platform administrators | Organization setup, locations, staffing demand, matching, offers, staffing coverage and administration |
+| Worker App | `frontend/worker-mobile` | Workers | Worker sign-in, profile, skills, availability, marketplace visibility, shift offers and assignments |
+
+Both clients use the shared WorkforceConnect Spring Boot API. The API remains the source of truth for identity, tenant authorization, worker eligibility, shift lifecycle and assignments. Worker access must be enforced by backend authorization; hiding employer screens is not a security boundary.
+
+## Public MVP topology
+
+- Employer web portal: `https://app.workanytime.org` (Mac mini port 3000).
+- Worker app: distributed as its own iOS / Android application; it calls `https://api.workanytime.org`.
+- Shared API: `https://api.workanytime.org`.
+- Marketing website: `https://workanytime.org` (AWS Amplify).
+
+The worker app is not served from the employer portal hostname and does not share its navigation or page shell. Do not configure a worker user to sign in to the employer portal as a substitute for the worker app.
+
+## Optional worker web deployment
+
+The Expo project includes a `build:web` script, but web deployment is a separate release target and must be tested for OIDC redirect handling, SecureStore compatibility, browser token storage, and API CORS before publishing a worker web hostname. Do not expose a web build until those checks pass.
