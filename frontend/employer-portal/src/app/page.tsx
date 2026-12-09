@@ -241,9 +241,11 @@ export default function Home() {
       </section>
 
       <nav className="tabs" aria-label="Workspace">
-        <button className={mode === "employer" ? "tab active" : "tab"} onClick={() => setMode("employer")}>Employer workspace</button>
-        <button className={mode === "worker" ? "tab active" : "tab"} onClick={() => setMode("worker")}>Worker workspace</button>
-        <button className={mode === "admin" ? "tab active" : "tab"} onClick={() => setMode("admin")}>Platform admin</button>
+        {assumedContext?.active ? <span className="pill">{assumedContext.contextType === "WORKER" ? "Worker test workspace" : "Employer test workspace"} · Existing account data</span> : <>
+          <button className={mode === "employer" ? "tab active" : "tab"} onClick={() => setMode("employer")}>Employer workspace</button>
+          <button className={mode === "worker" ? "tab active" : "tab"} onClick={() => setMode("worker")}>Worker workspace</button>
+          <button className={mode === "admin" ? "tab active" : "tab"} onClick={() => setMode("admin")}>Platform admin</button>
+        </>}
       </nav>
       <div className={`notice notice-${notice.kind}`} role="status">{notice.text}</div>
 
