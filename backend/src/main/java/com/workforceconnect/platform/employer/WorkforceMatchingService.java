@@ -1,6 +1,7 @@
 package com.workforceconnect.platform.employer;
 
 import java.time.*;
+import java.sql.Timestamp;
 import java.time.zone.ZoneOffsetTransition;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -154,7 +155,7 @@ public class WorkforceMatchingService {
             SELECT count(*) FROM shift_assignments
             WHERE worker_id = ? AND status IN ('OFFERED', 'RESERVED', 'CONFIRMED')
               AND starts_at < ? AND ends_at > ?
-            """, Integer.class, workerId, endsAt, startsAt);
+            """, Integer.class, workerId, Timestamp.from(endsAt), Timestamp.from(startsAt));
         return count != null && count > 0;
     }
 
