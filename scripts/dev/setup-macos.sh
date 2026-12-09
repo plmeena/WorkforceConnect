@@ -23,7 +23,7 @@ Options:
 
 Default behavior validates prerequisites, creates missing local environment
 files from committed examples, and installs frontend npm dependencies.
-No Google OAuth clients, users, secrets, cloud resources, or production settings are created.
+No external OIDC clients, users, secrets, cloud resources, or production settings are created.
 USAGE
 }
 
@@ -112,7 +112,7 @@ copy_env_if_missing() {
     log "Keeping existing $target"
   elif [[ -f "$example" ]]; then
     cp "$example" "$target"
-    log "Created $target from example; edit it with your local Google OIDC / app values."
+    log "Created $target from example; edit it with your local OIDC / app values."
   else
     warn "No template found at $example; skipped $target"
   fi
@@ -123,19 +123,22 @@ if [[ "$PREPARE" == true ]]; then
   copy_env_if_missing "$ROOT_DIR/frontend/worker-mobile/.env.example" "$ROOT_DIR/frontend/worker-mobile/.env"
   if [[ ! -f "$ROOT_DIR/backend/.env" ]]; then
     cat > "$ROOT_DIR/backend/.env" <<'ENV'
-# Hosted browser sign-in only; local-profile development does not need Google credentials.
-GOOGLE_OIDC_CLIENT_ID=
-GOOGLE_OIDC_CLIENT_SECRET=
-OIDC_REDIRECT_URI=http://localhost:8080/login/oauth2/code/google
+# Hosted browser sign-in only; local-profile development does not need provider credentials.
+OIDC_DEFAULT_REGISTRATION_ID=primary
+OIDC_ISSUER_URI=
+OIDC_CLIENT_ID=
+OIDC_CLIENT_SECRET=
 WORKFORCECONNECT_WEB_BASE_URL=http://localhost:3000
 SESSION_COOKIE_SECURE=false
-# Optional JWT API issuer for native clients; Google does not issue API JWT access tokens.
+# Optional API JWT issuer is independent from browser login.
+API_JWT_ISSUER_URI=
+API_JWT_AUDIENCE=
 DATABASE_URL=jdbc:postgresql://localhost:5432/workforceconnect
 DATABASE_USERNAME=workforceconnect
 DATABASE_PASSWORD=workforceconnect
 CORS_ALLOWED_ORIGINS=http://localhost:3000
 ENV
-    log "Created backend/.env with local database and Google OIDC placeholders."
+    log "Created backend/.env with local database and generic OIDC placeholders."
   else
     log "Keeping existing backend/.env"
   fi
@@ -174,7 +177,7 @@ Next steps:
   2. Start PostgreSQL: docker compose -f infrastructure/docker-compose.yml up -d postgres
   3. Start API: cd backend && SPRING_PROFILES_ACTIVE=local mvn spring-boot:run
   4. Start employer portal: cd frontend/employer-portal && npm run dev
-  5. For hosted web sign-in, configure GOOGLE_OIDC_CLIENT_ID and GOOGLE_OIDC_CLIENT_SECRET in backend/.env.
+  5. For hosted web sign-in, configure OIDC_ISSUER_URI, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET in backend/.env.
   6. The worker mobile starter requires a JWT API token provider; Google native token exchange is a follow-up.
 
 Local API: http://localhost:8080
@@ -182,5 +185,5 @@ Employer portal: http://localhost:3000
 
 The mobile app must use a reachable API URL (not localhost when testing on a
 physical phone); use your Mac's LAN IP and ensure macOS firewall/network rules allow it.
-Google OAuth callback URI must exactly match the one registered in Google Cloud Console.
+OIDC callback URI must exactly match the one registered with the configured identity provider.
 NEXT
