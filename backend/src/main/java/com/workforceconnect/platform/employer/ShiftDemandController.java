@@ -36,6 +36,11 @@ public class ShiftDemandController {
         @Pattern(regexp="[A-Z]{3}") String currencyCode,
         @Size(max=50) List<@Valid RequiredSkillRequest> requiredSkills) {}
 
+    @GetMapping("/workspace")
+    public Map<String,Object> myWorkspace(@PathVariable UUID tenantId, Authentication auth) {
+        return service.myWorkspace(auth, tenantId);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Object> create(@PathVariable UUID tenantId,
