@@ -80,7 +80,12 @@ public class SecurityConfig {
                     .clientId(provider.getClientId())
                     .clientSecret(provider.getClientSecret())
                     .clientName(provider.getClientName() == null || provider.getClientName().isBlank() ? id : provider.getClientName())
-                    .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+                    .clientAuthenticationMethod(switch (provider.getClientAuthenticationMethod() == null ? "client_secret_basic" : provider.getClientAuthenticationMethod()) {
+                        case "client_secret_basic" -> ClientAuthenticationMethod.CLIENT_SECRET_BASIC;
+                        case "client_secret_post" -> ClientAuthenticationMethod.CLIENT_SECRET_POST;
+                        case "none" -> ClientAuthenticationMethod.NONE;
+                        default -> throw new IllegalStateException("Unsupported client authentication method for OIDC provider '" + id + "'.");
+                    })
                     .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                     .redirectUri("{baseUrl}/login/oauth2/code/{registrationId}")
                     .scope(provider.getScopes() == null || provider.getScopes().isEmpty()
