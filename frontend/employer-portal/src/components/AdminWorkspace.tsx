@@ -109,7 +109,7 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
     tenants:[["Organization","name"],["Slug","slug"],["Employers","employerCount"],["Locations","locationCount"],["Status","status"]],
     employers:[["Employer","displayName"],["Legal name","legalName"],["Organization","tenantName"],["Locations","locationCount"],["Status","status"]],
     locations:[["Location","name"],["Employer","employerName"],["Organization","tenantName"],["City","city"],["Timezone","timezone"],["Status","status"]],
-    workers:[["Worker","displayName"],["Email","email"],["Skills","skills"],["ZIP","homePostalCode"],["Marketplace","marketplaceVisible"],["Status","status"]],
+    workers:[["Worker","displayName"],["Email","email"],["Phone","phoneE164"],["Skills","skills"],["Availability","availability"],["ZIP","homePostalCode"],["Marketplace","marketplaceVisible"],["Status","status"]],
     shifts:[["Role","roleTitle"],["Employer","employerName"],["Organization","tenantName"],["Starts","startsAt"],["Headcount","headcount"],["Status","status"]]
   };
   return <section className="admin-workspace">
