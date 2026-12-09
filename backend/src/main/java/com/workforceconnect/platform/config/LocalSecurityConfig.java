@@ -2,6 +2,8 @@ package com.workforceconnect.platform.config;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -32,6 +34,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Configuration
 @Profile("local")
 public class LocalSecurityConfig {
+
+    private final JdbcTemplate jdbc;
+
+    public LocalSecurityConfig(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     @Bean
     SecurityFilterChain localSecurityFilterChain(HttpSecurity http) throws Exception {
@@ -69,8 +75,26 @@ public class LocalSecurityConfig {
             @Override
             protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                     FilterChain filterChain) throws ServletException, IOException {
+                String assumedUserId = request.getHeader("X-WC-Local-User-Id");
+                String principal = "local-dev-user";
+                if (assumedUserId != null && !assumedUserId.isBlank()) {
+                    try {
+                        UUID userId = UUID.fromString(assumedUserId);
+                        Boolean active = jdbc.queryForObject(
+                            "SELECT EXISTS (SELECT 1 FROM platform_users WHERE id = ? AND status = 'ACTIVE')",
+                            Boolean.class, userId);
+                        if (!Boolean.TRUE.equals(active)) {
+                            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Assumed local user is not active");
+                            return;
+                        }
+                        principal = "local-user:" + userId;
+                    } catch (IllegalArgumentException ex) {
+                        response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid local assumed user ID");
+                        return;
+                    }
+                }
                 var authentication = UsernamePasswordAuthenticationToken.authenticated(
-                    "local-dev-user", "N/A", List.of(new SimpleGrantedAuthority("ROLE_USER")));
+                    principal, "N/A", List.of(new SimpleGrantedAuthority("ROLE_USER")));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
                 filterChain.doFilter(request, response);
             }
