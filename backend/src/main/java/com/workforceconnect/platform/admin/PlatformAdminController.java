@@ -19,6 +19,12 @@ public class PlatformAdminController {
 
     public record CreateTenantRequest(@NotBlank @Size(max=200) String name,
         @NotBlank @Size(max=100) @Pattern(regexp="[a-z0-9]+(?:-[a-z0-9]+)*") String slug) {}
+    public record CreateEmployerRequest(@NotBlank @Size(max=250) String legalName,
+        @NotBlank @Size(max=200) String displayName,
+        @NotBlank @Pattern(regexp="COMPANY|FRANCHISE|SOLE_PROPRIETOR|NONPROFIT|OTHER") String businessType) {}
+    public record CreateLocationRequest(@NotBlank @Size(max=200) String name,
+        @NotBlank @Pattern(regexp="[A-Z]{2}") String countryCode, @NotBlank @Size(max=80) String timezone,
+        @Size(max=120) String city, @Size(max=120) String region, @Size(max=30) String postalCode) {}
     public record TenantUpdate(@Size(max=200) String name, @Pattern(regexp="ACTIVE|SUSPENDED|CLOSED") String status) {}
     public record EmployerUpdate(@Size(max=250) String legalName, @Size(max=200) String displayName,
         @Pattern(regexp="ACTIVE|SUSPENDED|CLOSED") String status) {}
@@ -40,6 +46,16 @@ public class PlatformAdminController {
     public Map<String,Object> createTenant(@Valid @RequestBody CreateTenantRequest r, Authentication a) {
         return service.createTenant(a, r.name(), r.slug());
     }
+    @PostMapping("/tenants/{tenantId}/employers") @ResponseStatus(HttpStatus.CREATED)
+    public Map<String,Object> createEmployer(@PathVariable UUID tenantId, @Valid @RequestBody CreateEmployerRequest r, Authentication a) {
+        return service.createEmployer(a, tenantId, r.legalName(), r.displayName(), r.businessType());
+    }
+    @PostMapping("/tenants/{tenantId}/employers/{employerId}/locations") @ResponseStatus(HttpStatus.CREATED)
+    public Map<String,Object> createLocation(@PathVariable UUID tenantId, @PathVariable UUID employerId,
+        @Valid @RequestBody CreateLocationRequest r, Authentication a) {
+        return service.createLocation(a, tenantId, employerId, r.name(), r.countryCode(), r.timezone(), r.city(), r.region(), r.postalCode());
+    }
+
     @PatchMapping("/tenants/{id}") public Map<String,Object> updateTenant(@PathVariable UUID id,
         @Valid @RequestBody TenantUpdate r, Authentication a) { return service.updateTenant(a,id,r.name(),r.status()); }
     @DeleteMapping("/tenants/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
