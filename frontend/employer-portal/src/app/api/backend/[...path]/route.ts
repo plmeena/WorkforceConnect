@@ -51,6 +51,12 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     Accept: request.headers.get("accept") ?? "application/json"
   });
   if (apiAccessToken) headers.set("Authorization", `Bearer ${apiAccessToken}`);
+  if (localBypass) {
+    const assumedUserId = request.cookies.get("wc-local-assumed-user")?.value;
+    if (assumedUserId && /^[0-9a-f-]{36}$/i.test(assumedUserId)) {
+      headers.set("X-WC-Local-User-Id", assumedUserId);
+    }
+  }
   for (const name of ["content-type", "x-request-id"]) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
