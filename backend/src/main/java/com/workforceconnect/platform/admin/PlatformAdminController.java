@@ -37,6 +37,11 @@ public class PlatformAdminController {
         @Pattern(regexp="ACTIVE|PAUSED|SUSPENDED|DELETED") String status, Boolean marketplaceVisible) {}
 
     @GetMapping("/overview") public Map<String,Object> overview(Authentication auth) { return service.overview(auth); }
+    @GetMapping("/tenants/{id}/workspace") public Map<String,Object> tenantWorkspace(@PathVariable UUID id, Authentication auth) { return service.tenantWorkspace(auth,id); }
+    @GetMapping("/employers/{id}/workspace") public Map<String,Object> employerWorkspace(@PathVariable UUID id, Authentication auth) { return service.employerWorkspace(auth,id); }
+    @GetMapping("/locations/{id}/workspace") public Map<String,Object> locationWorkspace(@PathVariable UUID id, Authentication auth) { return service.locationWorkspace(auth,id); }
+    @GetMapping("/workers/{id}/workspace") public Map<String,Object> workerWorkspace(@PathVariable UUID id, Authentication auth) { return service.workerWorkspace(auth,id); }
+    @GetMapping("/shifts/{id}/workspace") public Map<String,Object> shiftWorkspace(@PathVariable UUID id, Authentication auth) { return service.shiftWorkspace(auth,id); }
     @GetMapping("/tenants") public List<Map<String,Object>> tenants(Authentication auth) { return service.tenants(auth); }
     @GetMapping("/employers") public List<Map<String,Object>> employers(Authentication auth) { return service.employers(auth); }
     @GetMapping("/locations") public List<Map<String,Object>> locations(Authentication auth) { return service.locations(auth); }
