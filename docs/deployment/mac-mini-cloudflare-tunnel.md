@@ -18,17 +18,17 @@ Cloudflare Tunnel makes outbound connections from the Mac mini; it does not requ
 
 **Do not publish the tunnel until every item below is true.**
 
-- [ ] Google OAuth Web client is provisioned, its production callback is registered, and live sign-in has been tested.
+- [ ] An OIDC Web client is provisioned, its production callback is registered, and live sign-in has been tested.
 - [ ] The employer portal's `WORKFORCECONNECT_LOCAL_AUTH_BYPASS` and `NEXT_PUBLIC_WORKFORCECONNECT_LOCAL_AUTH_BYPASS` are explicitly `false`.
 - [ ] Backend is not started with the `local` Spring profile. Use `SPRING_PROFILES_ACTIVE=prod` (or another non-local profile).
-- [ ] Google OAuth client credentials, callback URI and web base URL are configured on the backend. Session cookies use Secure + HttpOnly + SameSite=Lax and the `.workanytime.org` domain.
+- [ ] OIDC issuer, client credentials, registration ID and web base URL are configured on the backend. Session cookies use Secure + HttpOnly + SameSite=Lax and the `.workanytime.org` domain.
 - [ ] A real, non-default database password is configured. The database is bound to loopback only.
 - [ ] Platform-admin accounts are provisioned intentionally; local assume-role / synthetic local identity is not available in this configuration.
 - [ ] Tenant isolation and authorization tests have passed against the non-local security profile.
 - [ ] Encrypted backups exist outside this Mac mini and a restore has been tested.
 - [ ] No secrets, tunnel credentials, production data or customer personal data are committed to Git.
 
-The repository's `local` Spring profile disables JWT validation and supplies a synthetic identity. It is for isolated development only. Never expose it through a public tunnel. If Google OAuth is not yet ready, keep the portal private and continue local development; do not substitute the local bypass.
+The repository's `local` Spring profile disables JWT validation and supplies a synthetic identity. It is for isolated development only. Never expose it through a public tunnel. If the OIDC provider is not yet ready, keep the portal private and continue local development; do not substitute the local bypass.
 
 ## 1. Prepare the Mac mini
 
@@ -80,21 +80,23 @@ chmod 600 .env.mini
 Edit `.env.mini` and replace every placeholder. Do not commit this file.
 
 Required identity settings:
-- `GOOGLE_OIDC_CLIENT_ID` and `GOOGLE_OIDC_CLIENT_SECRET`: Google OAuth Web client credentials, backend only.
-- `OIDC_REDIRECT_URI=https://api.workanytime.org/login/oauth2/code/google`.
+- `OIDC_DEFAULT_REGISTRATION_ID=primary`.
+- `OIDC_ISSUER_URI`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_SCOPES`: chosen provider's issuer and confidential web client; backend only.
+- Callback URI is `https://api.workanytime.org/login/oauth2/code/primary`.
 - `WORKFORCECONNECT_WEB_BASE_URL=https://app.workanytime.org`.
 - `SESSION_COOKIE_SECURE=true`.
 - `SERVER_SERVLET_SESSION_COOKIE_DOMAIN=.workanytime.org`.
 - `WORKFORCECONNECT_API_BASE_URL=http://127.0.0.1:8080` for the portal BFF.
-- `WORKFORCECONNECT_PUBLIC_API_URL=https://api.workanytime.org` for the browser's Google login redirect.
+- `WORKFORCECONNECT_PUBLIC_API_URL=https://api.workanytime.org` for the browser login redirect.
+- `WORKFORCECONNECT_OIDC_REGISTRATION_ID=primary` (must match backend default registration).
 - Both local auth bypass flags must remain `false`.
 - `NEXTAUTH_SECRET` remains a unique random secret for the local-only NextAuth shortcut; it is not a production identity-provider secret.
 
-In Google Cloud Console, register this exact authorized redirect URI:
+In the chosen identity provider's client configuration, register this exact authorized redirect URI:
 
-`https://api.workanytime.org/login/oauth2/code/google`
+`https://api.workanytime.org/login/oauth2/code/primary`
 
-Spring Security handles the OIDC callback and stores the browser session in the `WATSESSION` cookie. The cookie is HttpOnly and shared by the `app` and `api` subdomains. The Next.js BFF forwards it server-side; provider tokens are not exposed to browser JavaScript. Do not configure Google client secrets in Next.js or mobile environment variables.
+Spring Security handles the OIDC callback and stores the browser session in the `WATSESSION` cookie. The cookie is HttpOnly and shared by the `app` and `api` subdomains. The Next.js BFF forwards it server-side; provider tokens are not exposed to browser JavaScript. Do not configure provider client secrets in Next.js or mobile environment variables.
 Database:
 - Set a strong unique `DATABASE_PASSWORD`.
 - Keep `DATABASE_URL=jdbc:postgresql://127.0.0.1:5432/workforceconnect`.
@@ -177,7 +179,7 @@ curl -i https://api.workanytime.org/actuator/health
 ```
 
 Then:
-- Sign in with Google at `https://app.workanytime.org` and verify the correct employer, worker or platform-admin view appears for the account's active roles.
+- Sign in through the configured OIDC provider at `https://app.workanytime.org` and verify the correct employer, worker or platform-admin view appears for the account's active roles.
 - Confirm employer and admin permissions are correct.
 - Confirm unauthenticated API calls to protected endpoints return 401/403 and browser write requests from untrusted origins are rejected.
 - Confirm a tenant cannot read or mutate another tenant's data.
@@ -207,6 +209,6 @@ Move to managed hosting when the pilot needs reliable uptime, concurrent load be
 
 ## References
 
-- Google OIDC with Spring Security: `../security/google-oidc-spring-security-setup.md`
+- Provider-neutral OIDC setup: `../security/oidc-provider-setup.md`
 - Cloudflare Tunnel: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
 - Tunnel configuration: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/configure-tunnels/local-management/configuration-file/

@@ -84,7 +84,7 @@ Overtime is currently allocated in approval order across approved shifts within 
 
 Requirements: JDK 25, Maven 3.9+ and PostgreSQL.
 
-**Local development:** start the API with the `local` profile. It installs a synthetic authenticated identity named `local-dev-user`, so API calls work without a Google login. This profile is for an isolated developer machine only; tenant membership and role checks still apply. The first user to create a tenant becomes its OWNER.
+**Local development:** start the API with the `local` profile. It installs a synthetic authenticated identity named `local-dev-user`, so API calls work without an external identity-provider login. This profile is for an isolated developer machine only; tenant membership and role checks still apply. The first user to create a tenant becomes its OWNER.
 
 ```bash
 export DATABASE_URL="jdbc:postgresql://localhost:5432/workforceconnect"
@@ -94,30 +94,29 @@ cd backend
 SPRING_PROFILES_ACTIVE=local mvn spring-boot:run
 ```
 
-**Hosted Google OIDC run:** omit the `local` profile and configure the Google OAuth Web client credentials and callback:
+**Hosted OIDC run:** omit the `local` profile and configure the provider-neutral variables:
 
 ```bash
-export GOOGLE_OIDC_CLIENT_ID="your-google-web-client-id"
-export GOOGLE_OIDC_CLIENT_SECRET="your-google-web-client-secret"
-export OIDC_REDIRECT_URI="http://localhost:8080/login/oauth2/code/google"
+export OIDC_DEFAULT_REGISTRATION_ID=primary
+export OIDC_ISSUER_URI="https://accounts.google.com"
+export OIDC_CLIENT_ID="your-oidc-web-client-id"
+export OIDC_CLIENT_SECRET="your-oidc-web-client-secret"
+export OIDC_CLIENT_AUTH_METHOD=client_secret_basic
 export WORKFORCECONNECT_WEB_BASE_URL="http://localhost:3000"
-export DATABASE_URL="jdbc:postgresql://localhost:5432/workforceconnect"
-export DATABASE_USERNAME="workforceconnect"
-export DATABASE_PASSWORD="your-local-database-password"
 mvn spring-boot:run
 ```
 
-The portal redirects to `/oauth2/authorization/google`; Spring Security handles the callback and creates the browser session. For production, use HTTPS, set `SESSION_COOKIE_SECURE=true` and `SERVER_SERVLET_SESSION_COOKIE_DOMAIN=.workanytime.org`. See [Google OIDC setup](../docs/security/google-oidc-spring-security-setup.md).
+The portal starts login at `/oauth2/authorization/primary`; Spring Security discovers issuer metadata and handles the callback at `/login/oauth2/code/primary`. To switch to another OIDC provider, change the issuer and client credentials (and register the matching callback); application code remains unchanged. See [provider-neutral OIDC setup](../docs/security/oidc-provider-setup.md).
 
 Flyway applies versioned migrations at startup. Do not use production data or credentials locally. The GitHub Actions backend workflow runs `mvn verify` on Java 25 with PostgreSQL 16 and executes a clean-database migration smoke test through V9.
 
-## Google OIDC and native clients
+## Provider-neutral OIDC and native clients
 
-The browser portal uses Spring Security OAuth2 Client with Google's OIDC issuer (`https://accounts.google.com`). Spring Boot owns the Authorization Code callback, account resolution and HTTP session. The portal BFF forwards the HttpOnly session cookie to the backend. Account identity is keyed by the OIDC issuer + subject pair; email is profile data only.
+The browser portal uses Spring Security OAuth2 Client with issuer discovery. Spring Boot owns the Authorization Code callback, account resolution and HTTP session. The portal BFF forwards the HttpOnly session cookie and CSRF token to the backend. Account identity is keyed by the OIDC issuer + subject pair; email is profile data only.
 
-The native worker app uses Authorization Code + PKCE and currently expects a JWT access token with the WorkAnyTime API audience. Google OAuth access tokens are opaque and Google ID tokens must not be used as API bearer tokens. A backend token-exchange / first-party API-token flow is required before Google native sign-in can be enabled. Other OIDC providers may be configured for native/API use when they issue JWT access tokens intended for the API.
+The native worker app uses Authorization Code + PKCE and currently expects a JWT access token with the WorkAnyTime API audience. Opaque OAuth access tokens and OIDC ID tokens must not be used as API JWT bearer tokens. A backend token-exchange / first-party API-token flow is required when the chosen native provider does not issue JWT access tokens intended for the WorkAnyTime API.
 
-See [Google OIDC with Spring Security](../docs/security/google-oidc-spring-security-setup.md).
+See [Provider-neutral OIDC setup](../docs/security/oidc-provider-setup.md).
 
 ### Remaining provider and production limitations
 
@@ -127,7 +126,7 @@ Healthcare matching remains disabled until credentialing, expiration/revocation 
 
 ## Security configuration
 
-- The hosted browser flow requires Google OIDC client credentials and a server-side session. Optional API JWT validation requires a separately configured issuer and audience. The `local` profile is an explicit developer-only exception and must never be deployed.
+- The hosted browser flow requires a configured OIDC provider registration and a server-side session. Optional API JWT validation requires a separately configured API JWT issuer and audience. The `local` profile is an explicit developer-only exception and must never be deployed.
 - Browser write requests are checked against an explicit origin allowlist. Set `CORS_ALLOWED_ORIGINS` to the portal origin; wildcard origins are not allowed. Session cookies are HttpOnly, SameSite=Lax and Secure in production.
 - The API sends anti-framing, content-type, HSTS and restrictive content-security headers.
 - Health and info probes are public; other endpoints require authentication. Tenant-scoped operations must still enforce membership and role checks in the service layer.

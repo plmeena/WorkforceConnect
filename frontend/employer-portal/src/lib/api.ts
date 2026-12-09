@@ -1,13 +1,23 @@
 export type ApiError = { message: string; status: number };
 
+let csrfToken: string | null = null;
+async function getCsrfToken(): Promise<string> {
+  if (csrfToken) return csrfToken;
+  const response = await fetch("/api/backend/api/v1/security/csrf", { cache: "no-store" });
+  if (!response.ok) throw { message: "Unable to establish a secure session token", status: response.status } satisfies ApiError;
+  const payload = await response.json() as { token: string };
+  csrfToken = payload.token;
+  return csrfToken;
+}
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const method = (init.method ?? "GET").toUpperCase();
+  const headers = new Headers(init.headers);
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) headers.set("X-XSRF-TOKEN", await getCsrfToken());
+  headers.set("Accept", "application/json");
   const response = await fetch(`/api/backend${path}`, {
     ...init,
-    headers: {
-      Accept: "application/json",
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
-      ...init.headers
-    },
+    headers,
     cache: "no-store"
   });
   const body = await response.text();

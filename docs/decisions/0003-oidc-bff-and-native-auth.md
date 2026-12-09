@@ -1,41 +1,48 @@
-# ADR 0003: Spring-managed OIDC authentication for web and native clients
+# ADR 0003: Provider-independent OIDC authentication for web and native clients
 
-- Status: Accepted; browser implementation uses Spring Security OAuth2 Client
+- Status: Accepted; provider-neutral browser implementation in progress
 - Date: 2026-12-09
 
 ## Context
 
-WorkAnyTime needs an open-source authentication integration that does not depend on Okta. The web application uses one URL and renders employer, worker or platform-administrator workspaces according to database-backed roles. Google is the initial hosted identity provider; the application should remain compatible with other OIDC providers.
+WorkAnyTime requires open-source authentication without coupling the product to Okta, Google, or another vendor. The same portal serves employer, worker and platform-administrator workspaces, selected by WorkAnyTime roles stored in PostgreSQL.
 
 ## Decision
 
-### Employer / worker web portal
+### Browser authentication
 
-- Spring Boot and Spring Security own the OIDC Authorization Code login flow and server-side HTTP session.
-- Google is the initial OIDC provider, configured through Spring Boot's OAuth2 Client registration.
-- The callback is handled by Spring Security at `/login/oauth2/code/google`.
-- The backend creates or resolves the WorkAnyTime account using the OIDC issuer + subject pair. Email is profile data, never the stable account key.
-- The session cookie is HTTP-only, Secure in production, SameSite=Lax and shared with the portal/API subdomains using the `.workanytime.org` cookie domain.
-- The Next.js portal uses a same-origin backend-for-frontend (BFF). The BFF forwards the browser's session cookie server-to-server; provider tokens are never exposed to browser JavaScript.
-- Logout is performed by Spring Security and invalidates the server-side session.
-- The Next.js NextAuth dependency is retained only for the isolated local-development shortcut; it is not the production identity integration.
+- Spring Boot and Spring Security own OIDC Authorization Code login, callback processing and the server-side HTTP session.
+- OIDC providers are configured as named registrations under `workforceconnect.security.oidc.providers`. Each registration is discovered from its issuer metadata; provider authorization, token and JWKS endpoints are not hardcoded.
+- `OIDC_DEFAULT_REGISTRATION_ID` selects the default registration. The portal uses the matching `WORKFORCECONNECT_OIDC_REGISTRATION_ID` to start login. Provider changes do not change business code.
+- The default registration is named `primary`, not after a vendor. It can point to Google, Okta, Keycloak, Microsoft Entra ID, Auth0 or another standards-compliant OIDC issuer.
+- Spring Security owns callback handling at `/login/oauth2/code/{registrationId}`.
+- WorkAnyTime identifies an external identity by the exact OIDC issuer + subject pair. Email is profile data and is never used to automatically merge accounts.
+- The session cookie is HttpOnly, Secure in production, SameSite=Lax and shared with portal/API subdomains through the `.workanytime.org` cookie domain.
+- The Next.js portal is a same-origin BFF. It forwards the session cookie and CSRF token server-to-server; provider tokens are not exposed to browser JavaScript.
+- Spring Security CSRF protection is enabled for session-authenticated state-changing requests. The BFF obtains a CSRF token and forwards it with mutations and logout.
+- Logout invalidates the Spring-managed session.
 
-### Native worker application
+### API and native clients
 
-- Native applications must use Authorization Code + PKCE with a public/native client and platform secure storage.
-- Never embed a client secret in a mobile binary.
-- The existing native starter expects a JWT access token with a configured API issuer and audience. Google OAuth access tokens are opaque and cannot be validated by the current JWT resource-server configuration.
-- Google native sign-in therefore requires a future backend token-exchange / first-party API-token flow before it can be enabled for the worker app. Do not send Google ID tokens as API access tokens.
-- Other OIDC providers can be used for native API access only when they issue JWT access tokens intended for the WorkAnyTime API and their issuer/audience are configured.
+- Browser session authentication is separate from API bearer-token validation.
+- Optional API JWT validation uses `API_JWT_ISSUER_URI` and `API_JWT_AUDIENCE`; these must describe an issuer that actually issues JWT access tokens for the WorkAnyTime API.
+- Native apps use Authorization Code + PKCE with a public client and platform secure storage. Never embed a client secret in a mobile binary.
+- Opaque OAuth access tokens and OIDC ID tokens must not be sent as API JWT bearer tokens. If a selected provider does not issue WorkAnyTime-audience JWT access tokens, implement a first-party token exchange before enabling native API access.
 
 ### Authorization
 
-Authentication establishes identity only. Tenant membership, employer roles, worker ownership, hard eligibility rules and all business authorization remain enforced by the Spring Boot API and PostgreSQL. The UI and BFF must not make assignment or credential decisions.
+Authentication establishes identity only. Employer, worker and platform-admin roles, tenant membership, ownership, hard eligibility rules and business authorization remain enforced by Spring Boot and PostgreSQL. Frontend role selection is never authorization evidence.
+
+## Provider switch and account continuity
+
+Changing the default OIDC issuer is configuration-only from the application-code perspective. However, a provider switch changes the issuer/subject pair. WorkAnyTime must not silently merge accounts based only on matching email addresses. Existing users need an explicit identity-linking or controlled migration process before changing their provider if their existing employer/worker data must remain attached to the same internal account.
 
 ## Consequences and remaining work
 
-- Google web sign-in requires a Google OAuth web client, its client ID/secret, and exact callback registration.
-- Production must use HTTPS and set the session cookie domain to `.workanytime.org`.
-- The browser session uses the Spring Boot servlet session; production requires a durable/shared session store before horizontal scaling beyond one backend instance.
-- Native token exchange, refresh-token rotation/revocation and native end-to-end tests remain future work.
-- Add live provider tests for login, logout, expired sessions, revoked users, tenant isolation and session fixation protections.
+- A provider registration needs its issuer URI, client ID, client secret and scopes; secrets remain backend-only.
+- Add or remove registrations in configuration and select the desired default registration ID. Register the matching callback URI with each provider.
+- Production uses HTTPS, forwarded-header handling and a Secure session cookie scoped to `.workanytime.org`.
+- The current session store is the servlet container; use a durable/shared Spring Session store before horizontal scaling.
+- The native worker app still needs a first-party API token exchange if its selected provider cannot issue WorkAnyTime API JWTs.
+- Add explicit account-linking/migration UX before enabling a multi-provider sign-in experience for existing users.
+- Keep live tests for login, logout, expired/revoked sessions, CSRF rejection, provider callback validation, tenant isolation and session fixation protections.

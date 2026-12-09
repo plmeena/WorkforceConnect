@@ -47,7 +47,10 @@ export default function AuthControls() {
           return;
         }
         try {
-          await fetch("/api/auth/logout", { method: "POST" });
+          const csrfResponse = await fetch("/api/backend/api/v1/security/csrf", { cache: "no-store" });
+          const csrf = csrfResponse.ok ? await csrfResponse.json() as { token: string } : null;
+          if (!csrf?.token) throw new Error("Unable to establish secure logout token");
+          await fetch("/api/auth/logout", { method: "POST", headers: { "X-XSRF-TOKEN": csrf.token } });
         } finally {
           window.location.assign("/login");
         }
