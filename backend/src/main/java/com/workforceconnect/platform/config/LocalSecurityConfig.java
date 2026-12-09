@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
+import com.workforceconnect.platform.identity.LocalAssumedPrincipal;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -76,7 +77,7 @@ public class LocalSecurityConfig {
             protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                     FilterChain filterChain) throws ServletException, IOException {
                 String assumedUserId = request.getHeader("X-WC-Local-User-Id");
-                String principal = "local-dev-user";
+                Object principal = "local-dev-user";
                 if (assumedUserId != null && !assumedUserId.isBlank()) {
                     try {
                         UUID userId = UUID.fromString(assumedUserId);
@@ -87,7 +88,7 @@ public class LocalSecurityConfig {
                             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Assumed local user is not active");
                             return;
                         }
-                        principal = "local-user:" + userId;
+                        principal = new LocalAssumedPrincipal(userId);
                     } catch (IllegalArgumentException ex) {
                         response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid local assumed user ID");
                         return;
