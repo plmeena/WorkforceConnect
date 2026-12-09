@@ -1,4 +1,4 @@
-# WorkforceConnect Worker Mobile App
+# WorkAnyTime Worker Mobile App\n\nWorkAnyTime is the customer-facing brand; the worker app is powered by the WorkforceConnect platform.
 
 Expo / React Native foundation for the worker experience.
 
