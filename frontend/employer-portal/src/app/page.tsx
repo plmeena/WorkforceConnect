@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import AuthControls from "../components/AuthControls";
+import AdminWorkspace from "../components/AdminWorkspace";
 import { api, recordId } from "../lib/api";
 
 type Skill = { code?: string; skillCode?: string; name?: string; category?: string };
@@ -14,7 +15,7 @@ const initialNotice: Notice = { kind: "info", text: "Connect to your WorkforceCo
 const localAuthEnabled = process.env.NEXT_PUBLIC_WORKFORCECONNECT_LOCAL_AUTH_BYPASS === "true";
 
 export default function Home() {
-  const [mode, setMode] = useState<"employer" | "worker">("employer");
+  const [mode, setMode] = useState<"employer" | "worker" | "admin">("employer");
   const { status: authStatus } = useSession();
   const [notice, setNotice] = useState<Notice>(initialNotice);
   const [busy, setBusy] = useState(false);
@@ -167,10 +168,11 @@ export default function Home() {
       <nav className="tabs" aria-label="Workspace">
         <button className={mode === "employer" ? "tab active" : "tab"} onClick={() => setMode("employer")}>Employer workspace</button>
         <button className={mode === "worker" ? "tab active" : "tab"} onClick={() => setMode("worker")}>Worker workspace</button>
+        <button className={mode === "admin" ? "tab active" : "tab"} onClick={() => setMode("admin")}>Platform admin</button>
       </nav>
       <div className={`notice notice-${notice.kind}`} role="status">{notice.text}</div>
 
-      {mode === "employer" ? (
+      {mode === "admin" ? <AdminWorkspace busy={busy} onNotice={(text, kind) => setNotice({text,kind})} /> : mode === "employer" ? (
         <section className="workspace">
           <div className="section-heading"><div><p className="eyebrow">EMPLOYER OPERATIONS</p><h2>Build your staffing plan</h2></div><span className="pill">Employer portal</span></div>
           <div className="grid">
