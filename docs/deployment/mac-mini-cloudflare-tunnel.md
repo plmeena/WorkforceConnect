@@ -86,6 +86,7 @@ Required identity settings:
 - `SESSION_COOKIE_SECURE=true`.
 - `SERVER_SERVLET_SESSION_COOKIE_DOMAIN=.workanytime.org`.
 - `WORKFORCECONNECT_API_BASE_URL=http://127.0.0.1:8080` for the portal BFF.
+- `WORKFORCECONNECT_PUBLIC_API_URL=https://api.workanytime.org` for the browser's Google login redirect.
 - Both local auth bypass flags must remain `false`.
 - `NEXTAUTH_SECRET` remains a unique random secret for the local-only NextAuth shortcut; it is not a production identity-provider secret.
 
@@ -209,4 +210,3 @@ Move to managed hosting when the pilot needs reliable uptime, concurrent load be
 - Google OIDC with Spring Security: `../security/google-oidc-spring-security-setup.md`
 - Cloudflare Tunnel: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
 - Tunnel configuration: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/configure-tunnels/local-management/configuration-file/
-- Okta OIDC: https://developer.okta.com/docs/guides/implement-grant-type/authcode/main/
