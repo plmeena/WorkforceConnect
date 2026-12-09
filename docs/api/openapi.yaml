@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: WorkforceConnect API
-  version: 0.8.0
+  version: 0.9.0
   description: Identity, tenant, employer, worker skills, availability, worker marketplace visibility, shift demand, deterministic workforce matching, shift offers, attendance, timesheets and payroll export APIs.
 servers:
   - url: http://localhost:8080
@@ -223,6 +223,18 @@ paths:
         '201': { description: Availability exception created }
         '400': { description: Invalid time zone or interval }
         '409': { description: Worker profile must exist first }
+  /api/v1/tenants/{tenantId}/shift-demands/workspace:
+    get:
+      summary: Load employer workspace and shift details for the authenticated tenant member
+      description: Returns the tenant, employer accounts, locations and recent shift demands with required skills, pay and staffing counts. Requires an active tenant membership.
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Employer workspace data and shift details }
+        '403': { description: Active tenant membership and permitted role required }
   /api/v1/tenants/{tenantId}/shift-demands:
     post:
       summary: Create draft staffing demand
@@ -332,6 +344,13 @@ paths:
         '400': { description: Worker is not eligible }
         '403': { description: Employer tenant role required }
         '409': { description: Demand is full, closed, or worker has an overlapping assignment }
+  /api/v1/workers/me/assignments:
+    get:
+      summary: List authenticated worker's shift assignments and attendance details
+      description: Returns shift schedule, employer, location, pay, assignment status and available attendance/timesheet summary for the current worker.
+      responses:
+        '200': { description: Worker assignments with associated shift details }
+        '409': { description: Active worker profile required }
   /api/v1/workers/me/offers:
     get:
       summary: List offers and recent responses for the authenticated worker
