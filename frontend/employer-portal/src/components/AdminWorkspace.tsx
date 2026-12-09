@@ -34,6 +34,7 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
   const [workerLastName,setWorkerLastName]=useState("");
   const [filter,setFilter]=useState("");
   const [detail,setDetail]=useState<{kind:DetailKind;id:string;data:Row}|null>(null);
+  const [detailHistory,setDetailHistory]=useState<Array<{kind:DetailKind;id:string;data:Row}>>([]);
   const [detailLoading,setDetailLoading]=useState(false);
 
   async function load() {
@@ -52,7 +53,7 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
     catch(err) {setDetail(null);onNotice(err instanceof Error?err.message:"Unable to load workspace detail","error");}
     finally {setDetailLoading(false);}
   }
-  async function createTenant(e:FormEvent) {
+  function navigateBack() {\n    setDetailHistory(history=>{if(history.length===0){setDetail(null);return history;}setDetail(history[history.length-1]);return history.slice(0,-1);});\n  }\n  async function createTenant(e:FormEvent) {
     e.preventDefault();
     try {
       await api("/api/v1/admin/tenants",{method:"POST",body:JSON.stringify({name:tenantName,slug:tenantSlug})});
@@ -154,13 +155,13 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
   const detailRecord=(detail?.data.record??{}) as Row;
   const detailTitle=String(detailRecord.displayName??detailRecord.name??detailRecord.roleTitle??detailRecord.givenName??titles[detail?.kind??section]);
   return <section className="admin-workspace">
-    <aside className="admin-nav"><div className="admin-nav-title">PLATFORM CONTROL</div>{sections.map(s=><button key={s.id} className={section===s.id?"admin-nav-item selected":"admin-nav-item"} onClick={()=>{setDetail(null);setSection(s.id);}}><span>{s.label}</span>{section===s.id&&<b>›</b>}</button>)}
+    <aside className="admin-nav"><div className="admin-nav-title">PLATFORM CONTROL</div>{sections.map(s=><button key={s.id} className={section===s.id?"admin-nav-item selected":"admin-nav-item"} onClick={()=>{setDetail(null);setDetailHistory([]);setSection(s.id);}}><span>{s.label}</span>{section===s.id&&<b>›</b>}</button>)}
       <div className="admin-nav-foot">Restricted administrator access</div>
     </aside>
     <div className="admin-main">
-      <div className="admin-heading"><div><p className="eyebrow">WORKFORCECONNECT / ADMIN{detail?" / WORKSPACE":""}</p><h2>{detail?detailTitle:titles[section]}</h2><p className="subtle">{detail?"Detailed record, relationships and activity.":"Cross-tenant platform operations and lifecycle management."}</p></div><div className="admin-heading-actions">{detail&&<button className="button button-secondary button-small" onClick={()=>setDetail(null)}>← Back to directory</button>}<button className="button button-secondary button-small" onClick={()=>detail?void openDetail(detail.kind,detail.id):void load()} disabled={loading||detailLoading}>↻ Refresh</button></div></div>
+      <div className="admin-heading"><div><p className="eyebrow">WORKFORCECONNECT / ADMIN{detail?" / WORKSPACE":""}</p><h2>{detail?detailTitle:titles[section]}</h2><p className="subtle">{detail?"Detailed record, relationships and activity.":"Cross-tenant platform operations and lifecycle management."}</p></div><div className="admin-heading-actions">{detail&&<button className="button button-secondary button-small" onClick={navigateBack}>← Back</button>}<button className="button button-secondary button-small" onClick={()=>detail?void openDetail(detail.kind,detail.id):void load()} disabled={loading||detailLoading}>↻ Refresh</button></div></div>
       {detail?detailLoading?<div className="admin-detail-loading">Loading workspace details…</div>:<div className="admin-detail-view">
-        <div className="admin-breadcrumb"><button onClick={()=>setDetail(null)}>Admin</button><span>›</span><button onClick={()=>setDetail(null)}>{titles[detail.kind]}</button><span>›</span><strong>{detailTitle}</strong></div>
+        <div className="admin-breadcrumb"><button onClick={()=>{setDetail(null);setDetailHistory([]);}}>Admin</button>{detailHistory.map((item,index)=><span key={`${item.kind}-${item.id}`}><span>›</span><button onClick={()=>{setDetail(item);setDetailHistory(history=>history.slice(0,index));}}>{String(item.data.record?.displayName??item.data.record?.name??item.data.record?.roleTitle??titles[item.kind])}</button></span>)}<span>›</span><strong>{detailTitle}</strong></div>
         <div className="admin-detail-hero"><div><span className="eyebrow">{detail.kind.toUpperCase()} WORKSPACE</span><h3>{detailTitle}</h3><p>{String(detailRecord.email??detailRecord.tenantName??detailRecord.employerName??"Platform-wide record detail")}</p></div><span className={`admin-status-pill status-${String(detailRecord.status??"unknown").toLowerCase()}`}>{String(detailRecord.status??"DETAIL")}</span></div>
         <div className="admin-detail-facts">{Object.entries(detailRecord).filter(([k,v])=>!["id","tenantId","employerId","locationId","userId"].includes(k)&&v!==null&&v!==undefined).map(([k,v])=><div key={k}><span>{k.replace(/([A-Z])/g," $1").replace(/^./,x=>x.toUpperCase())}</span><strong>{typeof v==="boolean"?(v?"Yes":"No"):String(v)}</strong></div>)}</div>
         {detail.kind==="tenants"&&detail.data.counts?<div className="admin-detail-counts">{Object.entries(detail.data.counts as Row).map(([k,v])=><div key={k}><strong>{String(v)}</strong><span>{k}</span></div>)}</div>:null}
