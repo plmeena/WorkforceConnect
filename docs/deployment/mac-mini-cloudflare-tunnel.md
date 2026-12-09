@@ -63,6 +63,7 @@ Clone/update the repository:
 git clone https://github.com/plmeena/WorkforceConnect.git
 cd WorkforceConnect
 git pull origin main
+chmod +x scripts/ops/*.sh
 ```
 
 Use Ethernet if possible. Configure macOS not to sleep while the host is powered and on AC power. Keep automatic security updates enabled. A small UPS is recommended.
