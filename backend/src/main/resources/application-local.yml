@@ -1,5 +1,5 @@
 # Active only when SPRING_PROFILES_ACTIVE=local is explicitly set.
-# Local profile disables API JWT validation and uses a synthetic local-dev-user identity.
+# Local profile disables JWT validation and uses a synthetic local-dev-user identity.
 # Never use this profile outside an isolated developer machine.
 workforceconnect:
   security:
