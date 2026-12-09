@@ -60,7 +60,7 @@ export default function AuthControls() {
       Continue as local developer
     </button>;
   }
-  return <button className="button" onClick={() => { window.location.assign("/api/auth/login"); }}>
+  return <button className="button" aria-label="Sign in" onClick={() => { window.location.assign("/api/auth/login"); }}>
     Continue with Google
   </button>;
 }
