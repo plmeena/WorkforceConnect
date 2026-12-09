@@ -49,6 +49,10 @@ WorkAnyTime (WAT), powered by WorkforceConnect, connects organizations that need
 
 - [macOS development environment setup](scripts/dev/README.md) — bootstrap Java 25, Node.js, Docker, PostgreSQL, Git/GitHub, VS Code and Okta app configuration.
 
+## Brand
+
+- [WorkAnyTime brand guidelines](docs/brand/workanytime-brand-guidelines.md) — customer-facing naming, WAT abbreviation and domain plan.
+
 ## Start here
 1. [Product overview](docs/requirements/product-overview.md)
 2. [Architecture](docs/architecture/overview.md)
