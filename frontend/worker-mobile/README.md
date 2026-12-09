@@ -37,7 +37,7 @@ The worker app is a separate worker-facing application, independent from the emp
 | Application | Location | Audience | Responsibilities |
 |---|---|---|---|
 | Employer Portal | `frontend/employer-portal` | Employers and platform administrators | Organization setup, locations, staffing demand, matching, offers, staffing coverage and administration |
-| Worker App | `frontend/worker-mobile` | Workers | Worker sign-in, profile, skills, availability, marketplace visibility, shift offers and assignments |
+| Worker Mobile App | `frontend/worker-mobile` | Workers | Worker sign-in, profile, skills, availability, marketplace visibility, shift offers and assignments |
 
 Both clients use the shared WorkforceConnect Spring Boot API. The API remains the source of truth for identity, tenant authorization, worker eligibility, shift lifecycle and assignments. Worker access must be enforced by backend authorization; hiding employer screens is not a security boundary.
 
@@ -48,7 +48,7 @@ Both clients use the shared WorkforceConnect Spring Boot API. The API remains th
 - Shared API: `https://api.workanytime.org`.
 - Marketing website: `https://workanytime.org` (AWS Amplify).
 
-The worker app is not served from the employer portal hostname and does not share its navigation or page shell. Do not configure a worker user to sign in to the employer portal as a substitute for the worker app.
+The worker's browser experience uses `https://app.workanytime.org` and receives a worker-specific view after sign-in. The native app is distributed separately and uses the same worker APIs.
 
 ## Optional worker web deployment
 
