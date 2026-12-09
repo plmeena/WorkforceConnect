@@ -9,7 +9,7 @@ import { api, recordId } from "../lib/api";
 type Skill = { code?: string; skillCode?: string; name?: string; category?: string };
 type MatchResult = { candidates?: Array<Record<string, unknown>>; eligibleWorkerCount?: number; evaluatedWorkerCount?: number };
 type Notice = { kind: "success" | "error" | "info"; text: string };
-type CalendarShift = { id: string; roleTitle: string; startsAt: string; endsAt: string; timezone: string; location: string; locationName?: string; employerName?: string; status?: string; headcount?: number; hourlyPayAmount?: number | string | null; currencyCode?: string | null; confirmedCount?: number; pendingOfferCount?: number; description?: string; requiredSkills?: string };
+type CalendarShift = { id: string; roleTitle: string; startsAt: string; endsAt: string; timezone: string; location: string; locationId?: string; locationName?: string; employerName?: string; status?: string; headcount?: number; hourlyPayAmount?: number | string | null; currencyCode?: string | null; confirmedCount?: number; pendingOfferCount?: number; description?: string; requiredSkills?: string };
 type AssumedContext = { active: boolean; contextType?: "EMPLOYER" | "WORKER" | null; tenantId?: string | null; label?: string | null };
 
 const initialNotice: Notice = { kind: "info", text: "Connect to your WorkforceConnect API to get started." };
