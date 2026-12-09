@@ -6,6 +6,8 @@ import { api } from "../lib/api";
 type Row = Record<string, unknown>;
 type Section = "overview" | "tenants" | "employers" | "locations" | "workers" | "shifts";
 type DetailKind = Exclude<Section,"overview">;
+type AssumeTarget = {contextType:string;userId:string;email?:string|null;displayName:string;tenantId?:string|null;tenantName?:string|null;role:string;workerProfileId?:string|null};
+const localAssumeEnabled = process.env.NEXT_PUBLIC_WORKFORCECONNECT_LOCAL_AUTH_BYPASS === "true";
 const sections: Array<{id:Section;label:string}> = [
   {id:"overview",label:"Overview"},{id:"tenants",label:"Organizations"},
   {id:"employers",label:"Employers"},{id:"locations",label:"Locations"},
@@ -36,6 +38,10 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
   const [detail,setDetail]=useState<{kind:DetailKind;id:string;data:Row}|null>(null);
   const [detailHistory,setDetailHistory]=useState<Array<{kind:DetailKind;id:string;data:Row}>>([]);
   const [detailLoading,setDetailLoading]=useState(false);
+  const [assumeOpen,setAssumeOpen]=useState(false);
+  const [assumeTargets,setAssumeTargets]=useState<AssumeTarget[]>([]);
+  const [assumeSelection,setAssumeSelection]=useState("");
+  const [assumeLoading,setAssumeLoading]=useState(false);
 
   async function load() {
     setLoading(true);
@@ -53,7 +59,33 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
     catch(err) {setDetail(null);onNotice(err instanceof Error?err.message:"Unable to load workspace detail","error");}
     finally {setDetailLoading(false);}
   }
-  function navigateBack() {\n    if(detailHistory.length===0){setDetail(null);return;}\n    setDetail(detailHistory[detailHistory.length-1]);\n    setDetailHistory(detailHistory.slice(0,-1));\n  }\n  async function createTenant(e:FormEvent) {
+  function navigateBack() {
+    if(detailHistory.length===0){setDetail(null);return;}
+    setDetail(detailHistory[detailHistory.length-1]);
+    setDetailHistory(detailHistory.slice(0,-1));
+  }
+  async function openAssumePicker() {
+    setAssumeOpen(true);setAssumeLoading(true);
+    try {
+      const targets=await api<AssumeTarget[]>("/api/v1/admin/assumable-identities");
+      setAssumeTargets(targets);
+      if(targets.length>0) setAssumeSelection(`${targets[0].contextType}:${targets[0].userId}:${targets[0].tenantId??""}`);
+      if(targets.length===0) onNotice("No active employer memberships or worker profiles are available to test.","info");
+    } catch(err) {setAssumeOpen(false);onNotice(err instanceof Error?err.message:"Unable to load test identities","error");}
+    finally {setAssumeLoading(false);}
+  }
+  async function startAssuming() {
+    const target=assumeTargets.find(item=>`${item.contextType}:${item.userId}:${item.tenantId??""}`===assumeSelection);
+    if(!target) return;
+    setAssumeLoading(true);
+    try {
+      const response=await fetch("/api/local-assume",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({userId:target.userId,contextType:target.contextType})});
+      const body=await response.json() as {message?:string};
+      if(!response.ok) throw new Error(body.message??"Unable to assume selected identity");
+      window.location.assign("/");
+    } catch(err) {onNotice(err instanceof Error?err.message:"Unable to assume selected identity","error");setAssumeLoading(false);}
+  }
+  async function createTenant(e:FormEvent) {
     e.preventDefault();
     try {
       await api("/api/v1/admin/tenants",{method:"POST",body:JSON.stringify({name:tenantName,slug:tenantSlug})});
@@ -159,7 +191,8 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
       <div className="admin-nav-foot">Restricted administrator access</div>
     </aside>
     <div className="admin-main">
-      <div className="admin-heading"><div><p className="eyebrow">WORKFORCECONNECT / ADMIN{detail?" / WORKSPACE":""}</p><h2>{detail?detailTitle:titles[section]}</h2><p className="subtle">{detail?"Detailed record, relationships and activity.":"Cross-tenant platform operations and lifecycle management."}</p></div><div className="admin-heading-actions">{detail&&<button className="button button-secondary button-small" onClick={navigateBack}>← Back</button>}<button className="button button-secondary button-small" onClick={()=>detail?void openDetail(detail.kind,detail.id):void load()} disabled={loading||detailLoading}>↻ Refresh</button></div></div>
+      <div className="admin-heading"><div><p className="eyebrow">WORKFORCECONNECT / ADMIN{detail?" / WORKSPACE":""}</p><h2>{detail?detailTitle:titles[section]}</h2><p className="subtle">{detail?"Detailed record, relationships and activity.":"Cross-tenant platform operations and lifecycle management."}</p></div><div className="admin-heading-actions">{localAssumeEnabled&&<button className="button button-secondary button-small" onClick={()=>void openAssumePicker()}>Assume role</button>}{detail&&<button className="button button-secondary button-small" onClick={navigateBack}>← Back</button>}<button className="button button-secondary button-small" onClick={()=>detail?void openDetail(detail.kind,detail.id):void load()} disabled={loading||detailLoading}>↻ Refresh</button></div></div>
+      {localAssumeEnabled&&assumeOpen&&<div className="admin-assume-panel"><div><strong>Test as an existing account</strong><p>Select an active employer membership or worker profile. This switches the local application identity for 30 minutes.</p></div><select aria-label="Select test identity" value={assumeSelection} onChange={e=>setAssumeSelection(e.target.value)} disabled={assumeLoading||assumeTargets.length===0}><option value="">Choose an account…</option>{assumeTargets.map((target,index)=><option key={`${target.contextType}:${target.userId}:${target.tenantId??index}`} value={`${target.contextType}:${target.userId}:${target.tenantId??""}`}>{target.contextType} · {target.displayName} · {target.tenantName??target.role}{target.email?` · ${target.email}`:""}</option>)}</select><div className="admin-assume-actions"><button className="button button-small" onClick={()=>void startAssuming()} disabled={assumeLoading||!assumeSelection}>{assumeLoading?"Loading…":"Assume selected role"}</button><button className="button button-secondary button-small" onClick={()=>setAssumeOpen(false)}>Cancel</button></div></div>}
       {detail?detailLoading?<div className="admin-detail-loading">Loading workspace details…</div>:<div className="admin-detail-view">
         <div className="admin-breadcrumb"><button onClick={()=>{setDetail(null);setDetailHistory([]);}}>Admin</button>{detailHistory.map((item,index)=><span key={`${item.kind}-${item.id}`}><span>›</span><button onClick={()=>{setDetail(item);setDetailHistory(history=>history.slice(0,index));}}>{String(((item.data.record??{}) as Row).displayName??((item.data.record??{}) as Row).name??((item.data.record??{}) as Row).roleTitle??titles[item.kind])}</button></span>)}<span>›</span><strong>{detailTitle}</strong></div>
         <div className="admin-detail-hero"><div><span className="eyebrow">{detail.kind.toUpperCase()} WORKSPACE</span><h3>{detailTitle}</h3><p>{String(detailRecord.email??detailRecord.tenantName??detailRecord.employerName??"Platform-wide record detail")}</p></div><span className={`admin-status-pill status-${String(detailRecord.status??"unknown").toLowerCase()}`}>{String(detailRecord.status??"DETAIL")}</span></div>
