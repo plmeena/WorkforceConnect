@@ -12,23 +12,23 @@ This runbook hosts the WorkforceConnect employer portal and Spring Boot API on a
 
 PostgreSQL remains local at `127.0.0.1:5432`. Do not create a public hostname or tunnel route for the database. The Next.js server-side BFF calls the API over loopback using `WORKFORCECONNECT_API_BASE_URL=http://127.0.0.1:8080`. The same web application URL serves employer, worker and platform-admin workspaces. The authenticated identity endpoint returns active roles and tenant memberships for UI routing; backend authorization remains authoritative for every operation.
 
-Cloudflare Tunnel makes outbound connections from the Mac mini; it does not require router port forwarding or a public IP. Tunnel connectivity is not user authentication. Okta and the application's authorization checks remain mandatory.
+Cloudflare Tunnel makes outbound connections from the Mac mini; it does not require router port forwarding or a public IP. Tunnel connectivity is not user authentication. Spring Security OIDC and the application's authorization checks remain mandatory.
 
 ## 0. Public exposure gate — do not skip
 
 **Do not publish the tunnel until every item below is true.**
 
-- [ ] Okta authorization server and confidential Web Application client are provisioned and live sign-in has been tested.
+- [ ] Google OAuth Web client is provisioned, its production callback is registered, and live sign-in has been tested.
 - [ ] The employer portal's `WORKFORCECONNECT_LOCAL_AUTH_BYPASS` and `NEXT_PUBLIC_WORKFORCECONNECT_LOCAL_AUTH_BYPASS` are explicitly `false`.
 - [ ] Backend is not started with the `local` Spring profile. Use `SPRING_PROFILES_ACTIVE=prod` (or another non-local profile).
-- [ ] `OIDC_ISSUER_URI`, `OIDC_AUDIENCE`, `OIDC_ISSUER_URL`, client ID, client secret and a unique `NEXTAUTH_SECRET` are configured.
+- [ ] Google OAuth client credentials, callback URI and web base URL are configured on the backend. Session cookies use Secure + HttpOnly + SameSite=Lax and the `.workanytime.org` domain.
 - [ ] A real, non-default database password is configured. The database is bound to loopback only.
 - [ ] Platform-admin accounts are provisioned intentionally; local assume-role / synthetic local identity is not available in this configuration.
 - [ ] Tenant isolation and authorization tests have passed against the non-local security profile.
 - [ ] Encrypted backups exist outside this Mac mini and a restore has been tested.
 - [ ] No secrets, tunnel credentials, production data or customer personal data are committed to Git.
 
-The repository's `local` Spring profile disables JWT validation and supplies a synthetic identity. It is for isolated development only. Never expose it through a public tunnel. If Okta is not yet ready, keep the portal private and continue local development; do not substitute the local bypass.
+The repository's `local` Spring profile disables JWT validation and supplies a synthetic identity. It is for isolated development only. Never expose it through a public tunnel. If Google OAuth is not yet ready, keep the portal private and continue local development; do not substitute the local bypass.
 
 ## 1. Prepare the Mac mini
 
@@ -80,20 +80,20 @@ chmod 600 .env.mini
 Edit `.env.mini` and replace every placeholder. Do not commit this file.
 
 Required identity settings:
-- `OIDC_ISSUER_URI`: Okta custom authorization server issuer, e.g. `https://YOUR_OKTA_DOMAIN/oauth2/default`.
-- `OIDC_ISSUER_URL`: same issuer for the NextAuth provider.
-- `OIDC_AUDIENCE`: exactly the audience configured in the Okta authorization server.
-- `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`: Okta confidential Web Application client.
-- `NEXTAUTH_SECRET`: generate with `openssl rand -base64 48`.
-- `NEXTAUTH_URL=https://app.workanytime.org`.
+- `GOOGLE_OIDC_CLIENT_ID` and `GOOGLE_OIDC_CLIENT_SECRET`: Google OAuth Web client credentials, backend only.
+- `OIDC_REDIRECT_URI=https://api.workanytime.org/login/oauth2/code/google`.
+- `WORKFORCECONNECT_WEB_BASE_URL=https://app.workanytime.org`.
+- `SESSION_COOKIE_SECURE=true`.
+- `SERVER_SERVLET_SESSION_COOKIE_DOMAIN=.workanytime.org`.
+- `WORKFORCECONNECT_API_BASE_URL=http://127.0.0.1:8080` for the portal BFF.
 - Both local auth bypass flags must remain `false`.
+- `NEXTAUTH_SECRET` remains a unique random secret for the local-only NextAuth shortcut; it is not a production identity-provider secret.
 
-In the Okta Web Application, register this sign-in redirect URI:
+In Google Cloud Console, register this exact authorized redirect URI:
 
-`https://app.workanytime.org/api/auth/callback/workforceconnect`
+`https://api.workanytime.org/login/oauth2/code/google`
 
-Register the matching sign-out URI if the Okta app configuration requires one. Configure the authorization server to issue access tokens with the audience matching `OIDC_AUDIENCE`. Confirm the app receives an access token accepted by the API's issuer and audience validators.
-
+Spring Security handles the OIDC callback and stores the browser session in the `WATSESSION` cookie. The cookie is HttpOnly and shared by the `app` and `api` subdomains. The Next.js BFF forwards it server-side; provider tokens are not exposed to browser JavaScript. Do not configure Google client secrets in Next.js or mobile environment variables.
 Database:
 - Set a strong unique `DATABASE_PASSWORD`.
 - Keep `DATABASE_URL=jdbc:postgresql://127.0.0.1:5432/workforceconnect`.
@@ -176,15 +176,15 @@ curl -i https://api.workanytime.org/actuator/health
 ```
 
 Then:
-- Sign in through Okta at `https://app.workanytime.org` and verify the correct employer, worker or platform-admin view appears for the account's active roles.
+- Sign in with Google at `https://app.workanytime.org` and verify the correct employer, worker or platform-admin view appears for the account's active roles.
 - Confirm employer and admin permissions are correct.
-- Confirm unauthenticated API calls to protected endpoints return 401/403.
+- Confirm unauthenticated API calls to protected endpoints return 401/403 and browser write requests from untrusted origins are rejected.
 - Confirm a tenant cannot read or mutate another tenant's data.
 - Confirm local assume-role endpoints and synthetic local identity cannot be used.
 - Confirm database port 5432 is not reachable from the internet.
 - Confirm the existing marketing site still works at `https://workanytime.org`.
 
-The API health endpoint is intentionally public for uptime checks; it must not expose sensitive environment/configuration data. All business API endpoints must require valid JWTs. The calendar subscription route `/api/v1/calendar/{token}` is an intentional exception: its high-entropy URL is a bearer credential granting read-only access to that worker's shifts. Treat the URL as a password, do not publish it in logs or tickets, and revoke/regenerate it if disclosed.
+The API health endpoint is intentionally public for uptime checks; it must not expose sensitive environment/configuration data. Browser business API requests must require the Spring Security session; separately configured native/API clients may use JWT access tokens issued for the WorkAnyTime API. The calendar subscription route `/api/v1/calendar/{token}` is an intentional exception: its high-entropy URL is a bearer credential granting read-only access to that worker's shifts. Treat the URL as a password, do not publish it in logs or tickets, and revoke/regenerate it if disclosed.
 
 ## 6. Operations and recovery
 
@@ -206,6 +206,7 @@ Move to managed hosting when the pilot needs reliable uptime, concurrent load be
 
 ## References
 
+- Google OIDC with Spring Security: `../security/google-oidc-spring-security-setup.md`
 - Cloudflare Tunnel: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
 - Tunnel configuration: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/configure-tunnels/local-management/configuration-file/
 - Okta OIDC: https://developer.okta.com/docs/guides/implement-grant-type/authcode/main/
