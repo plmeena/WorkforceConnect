@@ -12,7 +12,7 @@ CREATE TEMP TABLE wc_demo_workers (
     customer_service_proficiency VARCHAR(20) NOT NULL,
     availability_start TIME NOT NULL,
     availability_end TIME NOT NULL
-) ON COMMIT DROP;
+);
 
 INSERT INTO wc_demo_workers VALUES
 ('demo-worker-ava',   'ava.garcia.demo@workforceconnect.local',   'Ava',   'Garcia', TRUE,  'ADVANCED',     'ADVANCED',     '15:00', '23:00'),
@@ -95,7 +95,7 @@ COMMIT;
 SELECT wp.given_name || ' ' || wp.family_name AS worker,
        wp.marketplace_visible,
        string_agg(s.code || ':' || ws.proficiency, ', ' ORDER BY s.code) AS skills,
-       ar.start_time || '-' || ar.end_time AS friday_availability,
+       to_char(ar.start_time, 'HH12:MI AM') || ' - ' || to_char(ar.end_time, 'HH12:MI AM') AS friday_availability,
        ar.timezone
 FROM worker_profiles wp
 JOIN platform_users u ON u.id = wp.user_id
