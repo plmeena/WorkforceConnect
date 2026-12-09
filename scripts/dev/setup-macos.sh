@@ -131,8 +131,7 @@ OIDC_CLIENT_SECRET=
 WORKFORCECONNECT_WEB_BASE_URL=http://localhost:3000
 SESSION_COOKIE_SECURE=false
 # Optional API JWT issuer is independent from browser login.
-API_JWT_ISSUER_URI=
-API_JWT_AUDIENCE=
+# Optional API JWT settings are unset for local browser-session development.
 DATABASE_URL=jdbc:postgresql://localhost:5432/workforceconnect
 DATABASE_USERNAME=workforceconnect
 DATABASE_PASSWORD=workforceconnect
@@ -178,7 +177,7 @@ Next steps:
   3. Start API: cd backend && SPRING_PROFILES_ACTIVE=local mvn spring-boot:run
   4. Start employer portal: cd frontend/employer-portal && npm run dev
   5. For hosted web sign-in, configure OIDC_ISSUER_URI, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET in backend/.env.
-  6. The worker mobile starter requires a JWT API token provider; Google native token exchange is a follow-up.
+  6. The worker mobile starter requires a JWT API token provider; native token exchange is a follow-up.
 
 Local API: http://localhost:8080
 Employer portal: http://localhost:3000
