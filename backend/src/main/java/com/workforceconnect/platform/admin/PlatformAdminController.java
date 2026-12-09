@@ -37,6 +37,7 @@ public class PlatformAdminController {
         @Pattern(regexp="ACTIVE|PAUSED|SUSPENDED|DELETED") String status, Boolean marketplaceVisible) {}
 
     @GetMapping("/overview") public Map<String,Object> overview(Authentication auth) { return service.overview(auth); }
+    @GetMapping("/assumable-identities") public List<Map<String,Object>> assumableIdentities(Authentication auth) { return service.assumableIdentities(auth); }
     @GetMapping("/tenants/{id}/workspace") public Map<String,Object> tenantWorkspace(@PathVariable UUID id, Authentication auth) { return service.tenantWorkspace(auth,id); }
     @GetMapping("/employers/{id}/workspace") public Map<String,Object> employerWorkspace(@PathVariable UUID id, Authentication auth) { return service.employerWorkspace(auth,id); }
     @GetMapping("/locations/{id}/workspace") public Map<String,Object> locationWorkspace(@PathVariable UUID id, Authentication auth) { return service.locationWorkspace(auth,id); }
