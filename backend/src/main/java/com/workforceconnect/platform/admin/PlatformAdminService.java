@@ -118,6 +118,33 @@ public class PlatformAdminService {
     }
 
     @Transactional
+    public Map<String, Object> createEmployer(Authentication auth, UUID tenantId, String legalName, String displayName, String businessType) {
+        UUID actor = access.requirePlatformAdmin(auth);
+        Map<String,Object> created = jdbc.queryForMap("""
+            INSERT INTO employer_accounts(tenant_id, legal_name, display_name, business_type)
+            VALUES (?, ?, ?, ?) RETURNING id, tenant_id AS "tenantId", legal_name AS "legalName",
+              display_name AS "displayName", business_type AS "businessType", status
+            """, tenantId, legalName, displayName, businessType);
+        audit(actor, tenantId, "PLATFORM_EMPLOYER_CREATED", "EMPLOYER", (UUID)created.get("id"));
+        return created;
+    }
+
+    @Transactional
+    public Map<String, Object> createLocation(Authentication auth, UUID tenantId, UUID employerId, String name,
+            String countryCode, String timezone, String city, String region, String postalCode) {
+        UUID actor = access.requirePlatformAdmin(auth);
+        Map<String,Object> created = jdbc.queryForMap("""
+            INSERT INTO employer_locations(tenant_id, employer_id, name, country_code, timezone, city, region, postal_code)
+            SELECT ?, e.id, ?, ?, ?, ?, ?, ? FROM employer_accounts e
+            WHERE e.id = ? AND e.tenant_id = ?
+            RETURNING id, tenant_id AS "tenantId", employer_id AS "employerId", name, city, region,
+              postal_code AS "postalCode", country_code AS "countryCode", timezone, status
+            """, tenantId, name, countryCode, timezone, city, region, postalCode, employerId, tenantId);
+        audit(actor, tenantId, "PLATFORM_LOCATION_CREATED", "LOCATION", (UUID)created.get("id"));
+        return created;
+    }
+
+    @Transactional
     public Map<String, Object> updateTenant(Authentication auth, UUID id, String name, String status) {
         UUID actor = access.requirePlatformAdmin(auth);
         Map<String, Object> updated = jdbc.queryForMap("""
