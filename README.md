@@ -53,6 +53,11 @@ WorkAnyTime (WAT), powered by WorkforceConnect, connects organizations that need
 - [Public WorkAnyTime website](frontend/marketing-site/README.md) — local development and static build.
 - [Public website deployment guide](docs/deployment/workanytime-public-site.md) — AWS Amplify Hosting and Cloudflare custom-domain steps.
 
+## Mac mini MVP hosting
+
+- [Mac mini + Cloudflare Tunnel runbook](docs/deployment/mac-mini-cloudflare-tunnel.md) — secure public access to the employer portal and API while keeping PostgreSQL private.
+- [MVP operations scripts](scripts/ops/README.md) — build, start and stop the local application services.
+
 ## Brand
 
 - [WorkAnyTime brand guidelines](docs/brand/workanytime-brand-guidelines.md) — customer-facing naming, WAT abbreviation and domain plan.
