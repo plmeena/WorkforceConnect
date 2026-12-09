@@ -170,7 +170,7 @@ public class SecurityConfig {
                 .filter(value -> !value.isBlank()).toList();
         config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "X-Request-Id"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "X-Request-Id", "X-XSRF-TOKEN"));
         config.setExposedHeaders(List.of("Content-Disposition", "X-Request-Id"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
