@@ -70,6 +70,17 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
       onNotice(`${resource.slice(0,-1)} status updated`,"success");void load();
     } catch(err) {onNotice(err instanceof Error?err.message:"Update failed","error");}
   }
+  async function edit(row:Row) {
+    const resource=section==="tenants"?"tenants":section;
+    let body:Row={};
+    if(section==="tenants") { const name=window.prompt("Organization name",String(row.name??"")); if(name===null)return; body={name}; }
+    else if(section==="employers") { const displayName=window.prompt("Employer display name",String(row.displayName??"")); if(displayName===null)return; const legalName=window.prompt("Legal name",String(row.legalName??"")); if(legalName===null)return; body={displayName,legalName}; }
+    else if(section==="locations") { const name=window.prompt("Location name",String(row.name??"")); if(name===null)return; const city=window.prompt("City",String(row.city??"")); if(city===null)return; const region=window.prompt("State / region",String(row.region??"")); if(region===null)return; body={name,city,region}; }
+    else if(section==="workers") { const givenName=window.prompt("First name",String(row.givenName??"")); if(givenName===null)return; const familyName=window.prompt("Last name",String(row.familyName??"")); if(familyName===null)return; body={givenName,familyName}; }
+    else return;
+    try { await api(`/api/v1/admin/${resource}/${String(row.id)}`,{method:"PATCH",body:JSON.stringify(body)}); onNotice("Record updated","success");void load(); }
+    catch(err) {onNotice(err instanceof Error?err.message:"Update failed","error");}
+  }
   async function remove(row:Row) {
     const resource=section==="tenants"?"tenants":section;
     const label=String(row.name??row.displayName??row.legalName??row.email??"this record");
