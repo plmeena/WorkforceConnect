@@ -29,7 +29,9 @@ WorkAnyTime (WAT), powered by WorkforceConnect, connects organizations that need
 | CI/CD | GitHub Actions |
 
 ## Repository map
-- `frontend/` — Next.js employer portal, responsive worker web workspace and Expo/React Native worker mobile app
+- `frontend/marketing-site/` — public WorkAnyTime website (Next.js static export)
+- `frontend/employer-portal/` — Next.js employer and platform-admin portal
+- `frontend/worker-mobile/` — Expo/React Native worker app
 - `backend/` — domain-oriented Java services
 - `ai/` — matching, forecasting and optimization
 - `docs/` — product requirements, architecture, APIs and ADRs
@@ -48,6 +50,8 @@ WorkAnyTime (WAT), powered by WorkforceConnect, connects organizations that need
 ## Local development
 
 - [macOS development environment setup](scripts/dev/README.md) — bootstrap Java 25, Node.js, Docker, PostgreSQL, Git/GitHub, VS Code and Okta app configuration.
+- [Public WorkAnyTime website](frontend/marketing-site/README.md) — local development and static build.
+- [Public website deployment guide](docs/deployment/workanytime-public-site.md) — AWS Amplify Hosting and Cloudflare custom-domain steps.
 
 ## Brand
 
@@ -60,4 +64,4 @@ WorkAnyTime (WAT), powered by WorkforceConnect, connects organizations that need
 4. [Delivery plan](docs/roadmap/initial-delivery-plan.md)
 5. [Contribution guide](CONTRIBUTING.md)
 
-**Status:** Backend vertical slices through notifications/integrations are implemented. The Next.js employer/worker portal, server-side OIDC/BFF integration, staffing snapshot, initial shift calendar, Expo worker mobile starter and Playwright browser tests are committed. Okta is the selected identity provider; provider-specific environment templates, setup guidance and API issuer/audience validation are committed. Actual Okta tenant/app provisioning and live sign-in verification, persisted calendar listing, mobile refresh-token rotation, native push and production readiness gates remain. No license has been selected; all rights reserved by default.
+**Status:** Backend vertical slices through notifications/integrations are implemented. The public WorkAnyTime marketing site is a separate Next.js static-export app. The employer/worker portal, server-side OIDC/BFF integration, staffing snapshot, initial shift calendar, Expo worker mobile starter and Playwright browser tests are committed. Okta is the selected identity provider; provider-specific environment templates, setup guidance and API issuer/audience validation are committed. Actual Okta tenant/app provisioning and live sign-in verification, persisted calendar listing, mobile refresh-token rotation, native push and production readiness gates remain. No license has been selected; all rights reserved by default.
