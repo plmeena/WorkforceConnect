@@ -31,6 +31,7 @@ public class PlatformAdminController {
     public record LocationUpdate(@Size(max=200) String name, @Size(max=120) String city,
         @Size(max=120) String region, @Size(max=30) String postalCode, @Size(max=80) String timezone,
         @Pattern(regexp="ACTIVE|INACTIVE") String status) {}
+    public record CreateWorkerRequest(@NotBlank String userId, @Size(max=100) String givenName, @Size(max=100) String familyName) {}
     public record WorkerUpdate(@Size(max=100) String givenName, @Size(max=100) String familyName,
         @Pattern(regexp="^$|^\\+[1-9][0-9]{7,14}$") String phoneE164,
         @Pattern(regexp="ACTIVE|PAUSED|SUSPENDED|DELETED") String status, Boolean marketplaceVisible) {}
@@ -73,6 +74,10 @@ public class PlatformAdminController {
     @DeleteMapping("/locations/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteLocation(@PathVariable UUID id, Authentication a) { service.deleteLocation(a,id); }
 
+    @PostMapping("/workers") @ResponseStatus(HttpStatus.CREATED)
+    public Map<String,Object> createWorker(@Valid @RequestBody CreateWorkerRequest r, Authentication a) {
+        return service.createWorker(a, UUID.fromString(r.userId()), r.givenName(), r.familyName());
+    }
     @PatchMapping("/workers/{id}") public Map<String,Object> updateWorker(@PathVariable UUID id,
         @Valid @RequestBody WorkerUpdate r, Authentication a) {
         return service.updateWorker(a,id,r.givenName(),r.familyName(),r.phoneE164(),r.status(),r.marketplaceVisible());
