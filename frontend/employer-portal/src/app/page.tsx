@@ -107,11 +107,6 @@ export default function Home() {
         const workspaceLoads: Promise<void>[] = [];
         if (roles.includes("EMPLOYER") && memberships[0]?.tenantId) workspaceLoads.push(hydrateEmployerWorkspace(String(memberships[0].tenantId)));
         if (roles.includes("WORKER")) workspaceLoads.push(hydrateWorkerWorkspace());
-        await Promise.all(workspaceLoads);
-        const memberships = Array.isArray(context.tenantMemberships) ? context.tenantMemberships as Array<Record<string,unknown>> : [];
-        const workspaceLoads: Promise<void>[] = [];
-        if (roles.includes("EMPLOYER") && memberships[0]?.tenantId) workspaceLoads.push(hydrateEmployerWorkspace(String(memberships[0].tenantId)));
-        if (roles.includes("WORKER")) workspaceLoads.push(hydrateWorkerWorkspace());
         await Promise.all(workspaceLoads).catch(error => {
           const message = error && typeof error === "object" && "message" in error ? String((error as {message:unknown}).message) : "Workspace data could not be loaded.";
           if (!cancelled) setNotice({kind:"error",text:message});
@@ -139,6 +134,14 @@ export default function Home() {
         else if (roles.includes("EMPLOYER")) setMode("employer");
         else if (roles.includes("WORKER")) setMode("worker");
         else setMode("employer");
+        const memberships = Array.isArray(context.tenantMemberships) ? context.tenantMemberships as Array<Record<string,unknown>> : [];
+        const workspaceLoads: Promise<void>[] = [];
+        if (roles.includes("EMPLOYER") && memberships[0]?.tenantId) workspaceLoads.push(hydrateEmployerWorkspace(String(memberships[0].tenantId)));
+        if (roles.includes("WORKER")) workspaceLoads.push(hydrateWorkerWorkspace());
+        await Promise.all(workspaceLoads).catch(error => {
+          const message = error && typeof error === "object" && "message" in error ? String((error as {message:unknown}).message) : "Workspace data could not be loaded.";
+          if (!cancelled) setNotice({kind:"error",text:message});
+        });
       } catch (error) {
         if (!cancelled) {
           const message = error && typeof error === "object" && "message" in error
