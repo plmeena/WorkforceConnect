@@ -1,6 +1,9 @@
 package com.workforceconnect.platform.identity;
 
 import java.util.UUID;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
@@ -48,4 +51,38 @@ public class IdentityService {
             RETURNING id
             """, UUID.class, issuer, subject, email, displayName);
     }
+    /**
+     * Returns the authenticated user's own active workspace memberships.
+     * This is used only for UI routing; every business API still enforces its own authorization.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> describe(Authentication authentication) {
+        UUID userId = resolveOrCreate(authentication);
+        boolean platformAdmin = Boolean.TRUE.equals(jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM platform_admins WHERE user_id = ?)",
+            Boolean.class, userId));
+        List<Map<String, Object>> memberships = jdbc.queryForList("""
+            SELECT tm.tenant_id AS "tenantId", t.name AS "tenantName", tm.role AS role
+            FROM tenant_memberships tm
+            JOIN tenants t ON t.id = tm.tenant_id
+            WHERE tm.user_id = ? AND tm.status = 'ACTIVE' AND t.status = 'ACTIVE'
+            ORDER BY t.name
+            """, userId);
+        boolean worker = Boolean.TRUE.equals(jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM worker_profiles WHERE user_id = ? AND status = 'ACTIVE')",
+            Boolean.class, userId));
+        List<String> roles = new ArrayList<>();
+        if (platformAdmin) roles.add("PLATFORM_ADMIN");
+        if (!memberships.isEmpty()) roles.add("EMPLOYER");
+        if (worker) roles.add("WORKER");
+        return Map.of(
+            "userId", userId,
+            "subject", authentication.getName(),
+            "authenticated", true,
+            "roles", roles,
+            "tenantMemberships", memberships,
+            "workerProfileActive", worker
+        );
+    }
+
 }
