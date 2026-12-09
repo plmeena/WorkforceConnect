@@ -1,6 +1,7 @@
 package com.workforceconnect.platform.employer;
 
 import java.time.Instant;
+import java.sql.Timestamp;
 import java.time.ZoneId;
 import java.time.DateTimeException;
 import java.util.List;
@@ -51,7 +52,7 @@ public class ShiftDemandService {
                 starts_at, ends_at, timezone, headcount, hourly_pay_amount, currency_code, created_by)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
             """, UUID.class, tenantId, input.employerId(), input.locationId(), input.roleTitle(),
-            input.description(), input.startsAt(), input.endsAt(), input.timezone(), input.headcount(),
+            input.description(), Timestamp.from(input.startsAt()), Timestamp.from(input.endsAt()), input.timezone(), input.headcount(),
             input.hourlyPayAmount(), input.currencyCode(), actorId);
 
         for (RequiredSkillInput required : input.requiredSkills()) {
