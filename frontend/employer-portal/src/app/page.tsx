@@ -17,7 +17,9 @@ const localAuthEnabled = process.env.NEXT_PUBLIC_WORKFORCECONNECT_LOCAL_AUTH_BYP
 
 export default function Home() {
   const [mode, setMode] = useState<"employer" | "worker" | "admin">("employer");
-  const { status: authStatus } = useSession();
+  const { status: nextAuthStatus } = useSession();
+  const [backendAuthStatus, setBackendAuthStatus] = useState<"loading" | "authenticated" | "unauthenticated">("loading");
+  const authStatus = localAuthEnabled ? nextAuthStatus : backendAuthStatus;
   const [notice, setNotice] = useState<Notice>(initialNotice);
   const [busy, setBusy] = useState(false);
   const [identity, setIdentity] = useState<Record<string, unknown> | null>(null);
@@ -83,7 +85,35 @@ export default function Home() {
 
 
   useEffect(() => {
-    if (authStatus !== "authenticated" || !assumeChecked || assumedContext?.active) return;
+    if (localAuthEnabled || !assumeChecked || assumedContext?.active) return;
+    let cancelled = false;
+    async function resolveSpringSession() {
+      try {
+        const response = await fetch("/api/backend/api/v1/identity/me", { cache: "no-store" });
+        if (!response.ok) {
+          if (!cancelled) setBackendAuthStatus("unauthenticated");
+          return;
+        }
+        const context = await response.json() as Record<string, unknown>;
+        if (cancelled) return;
+        const roles = Array.isArray(context.roles) ? context.roles.map(String) : [];
+        setIdentity(context);
+        setUserRoles(roles);
+        if (roles.includes("PLATFORM_ADMIN")) setMode("admin");
+        else if (roles.includes("EMPLOYER")) setMode("employer");
+        else if (roles.includes("WORKER")) setMode("worker");
+        else setMode("employer");
+        setBackendAuthStatus("authenticated");
+      } catch {
+        if (!cancelled) setBackendAuthStatus("unauthenticated");
+      }
+    }
+    void resolveSpringSession();
+    return () => { cancelled = true; };
+  }, [assumeChecked, assumedContext?.active]);
+
+  useEffect(() => {
+    if (!localAuthEnabled || authStatus !== "authenticated" || !assumeChecked || assumedContext?.active) return;
     let cancelled = false;
     async function resolveWorkspaceRoles() {
       try {
