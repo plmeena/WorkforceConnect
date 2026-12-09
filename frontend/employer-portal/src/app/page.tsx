@@ -103,6 +103,16 @@ export default function Home() {
         else if (roles.includes("EMPLOYER")) setMode("employer");
         else if (roles.includes("WORKER")) setMode("worker");
         else setMode("employer");
+        const memberships = Array.isArray(context.tenantMemberships) ? context.tenantMemberships as Array<Record<string,unknown>> : [];
+        const workspaceLoads: Promise<void>[] = [];
+        if (roles.includes("EMPLOYER") && memberships[0]?.tenantId) workspaceLoads.push(hydrateEmployerWorkspace(String(memberships[0].tenantId)));
+        if (roles.includes("WORKER")) workspaceLoads.push(hydrateWorkerWorkspace());
+        await Promise.all(workspaceLoads);
+        const memberships = Array.isArray(context.tenantMemberships) ? context.tenantMemberships as Array<Record<string,unknown>> : [];
+        const workspaceLoads: Promise<void>[] = [];
+        if (roles.includes("EMPLOYER") && memberships[0]?.tenantId) workspaceLoads.push(hydrateEmployerWorkspace(String(memberships[0].tenantId)));
+        if (roles.includes("WORKER")) workspaceLoads.push(hydrateWorkerWorkspace());
+        await Promise.all(workspaceLoads);
         setBackendAuthStatus("authenticated");
       } catch {
         if (!cancelled) setBackendAuthStatus("unauthenticated");
