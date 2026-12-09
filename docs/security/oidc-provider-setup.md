@@ -12,6 +12,7 @@ OIDC_ISSUER_URI=https://accounts.google.com
 OIDC_CLIENT_ID=<web-client-id>
 OIDC_CLIENT_SECRET=<web-client-secret>
 OIDC_CLIENT_NAME=WorkAnyTime Sign-in
+OIDC_CLIENT_AUTH_METHOD=client_secret_basic
 OIDC_SCOPES=openid,profile,email
 WORKFORCECONNECT_WEB_BASE_URL=http://localhost:3000
 ```
@@ -44,6 +45,7 @@ OIDC_DEFAULT_REGISTRATION_ID=primary
 OIDC_ISSUER_URI=<provider-issuer-uri>
 OIDC_CLIENT_ID=<confidential-web-client-id>
 OIDC_CLIENT_SECRET=<confidential-web-client-secret>
+OIDC_CLIENT_AUTH_METHOD=client_secret_basic
 OIDC_SCOPES=openid,profile,email
 WORKFORCECONNECT_WEB_BASE_URL=https://app.workanytime.org
 SESSION_COOKIE_SECURE=true
