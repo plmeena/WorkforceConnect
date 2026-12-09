@@ -109,6 +109,165 @@ public class PlatformAdminService {
             """);
     }
 
+
+    public Map<String,Object> tenantWorkspace(Authentication auth, UUID id) {
+        access.requirePlatformAdmin(auth);
+        Map<String,Object> result = new LinkedHashMap<>();
+        result.put("record", jdbc.queryForMap("SELECT id, name, slug, status, created_at AS \"createdAt\" FROM tenants WHERE id = ?", id));
+        result.put("employers", jdbc.queryForList("""
+            SELECT e.id, e.display_name AS "displayName", e.legal_name AS "legalName", e.status,
+                   count(DISTINCT l.id) AS "locationCount"
+            FROM employer_accounts e LEFT JOIN employer_locations l ON l.employer_id=e.id
+            WHERE e.tenant_id=? GROUP BY e.id ORDER BY e.display_name
+            """, id));
+        result.put("locations", jdbc.queryForList("""
+            SELECT l.id, l.employer_id AS "employerId", e.display_name AS "employerName",
+                   l.name, l.city, l.region, l.timezone, l.status
+            FROM employer_locations l JOIN employer_accounts e ON e.id=l.employer_id
+            WHERE l.tenant_id=? ORDER BY e.display_name,l.name
+            """, id));
+        result.put("shifts", jdbc.queryForList("""
+            SELECT d.id, d.role_title AS "roleTitle", d.starts_at AS "startsAt", d.ends_at AS "endsAt",
+                   d.headcount, d.status, e.display_name AS "employerName", l.name AS "locationName"
+            FROM shift_demands d JOIN employer_accounts e ON e.id=d.employer_id
+            JOIN employer_locations l ON l.id=d.location_id
+            WHERE d.tenant_id=? ORDER BY d.starts_at DESC LIMIT 250
+            """, id));
+        result.put("counts", Map.of("employers", count("SELECT count(*) FROM employer_accounts WHERE tenant_id=?", id),
+            "locations", count("SELECT count(*) FROM employer_locations WHERE tenant_id=?", id),
+            "workers", count("SELECT count(DISTINCT worker_id) FROM shift_assignments WHERE tenant_id=?", id),
+            "shifts", count("SELECT count(*) FROM shift_demands WHERE tenant_id=?", id)));
+        return result;
+    }
+
+    public Map<String,Object> employerWorkspace(Authentication auth, UUID id) {
+        access.requirePlatformAdmin(auth);
+        Map<String,Object> result = new LinkedHashMap<>();
+        result.put("record", jdbc.queryForMap("""
+            SELECT e.id, e.tenant_id AS "tenantId", t.name AS "tenantName", e.legal_name AS "legalName",
+                   e.display_name AS "displayName", e.business_type AS "businessType", e.status
+            FROM employer_accounts e JOIN tenants t ON t.id=e.tenant_id WHERE e.id=?
+            """, id));
+        result.put("locations", jdbc.queryForList("""
+            SELECT id, name, city, region, timezone, status FROM employer_locations
+            WHERE employer_id=? ORDER BY name
+            """, id));
+        result.put("shifts", jdbc.queryForList("""
+            SELECT d.id, d.role_title AS "roleTitle", d.starts_at AS "startsAt", d.ends_at AS "endsAt",
+                   d.headcount, d.status, l.name AS "locationName"
+            FROM shift_demands d JOIN employer_locations l ON l.id=d.location_id
+            WHERE d.employer_id=? ORDER BY d.starts_at DESC LIMIT 250
+            """, id));
+        return result;
+    }
+
+    public Map<String,Object> locationWorkspace(Authentication auth, UUID id) {
+        access.requirePlatformAdmin(auth);
+        Map<String,Object> result = new LinkedHashMap<>();
+        result.put("record", jdbc.queryForMap("""
+            SELECT l.id, l.tenant_id AS "tenantId", t.name AS "tenantName", l.employer_id AS "employerId",
+                   e.display_name AS "employerName", l.name, l.city, l.region, l.postal_code AS "postalCode",
+                   l.country_code AS "countryCode", l.timezone, l.status
+            FROM employer_locations l JOIN tenants t ON t.id=l.tenant_id
+            JOIN employer_accounts e ON e.id=l.employer_id WHERE l.id=?
+            """, id));
+        result.put("shifts", jdbc.queryForList("""
+            SELECT d.id, d.role_title AS "roleTitle", d.starts_at AS "startsAt", d.ends_at AS "endsAt",
+                   d.headcount, d.status,
+                   (SELECT count(*) FROM shift_assignments a WHERE a.shift_demand_id=d.id
+                    AND a.status IN ('OFFERED','RESERVED','CONFIRMED','COMPLETED')) AS "assignmentCount"
+            FROM shift_demands d WHERE d.location_id=? ORDER BY d.starts_at DESC LIMIT 250
+            """, id));
+        return result;
+    }
+
+    public Map<String,Object> workerWorkspace(Authentication auth, UUID id) {
+        access.requirePlatformAdmin(auth);
+        Map<String,Object> result = new LinkedHashMap<>();
+        result.put("record", jdbc.queryForMap("""
+            SELECT w.id, w.user_id AS "userId", u.email, u.display_name AS "identityDisplayName",
+                   w.given_name AS "givenName", w.family_name AS "familyName", w.phone_e164 AS "phoneE164",
+                   w.home_postal_code AS "homePostalCode", w.preferred_travel_distance_km AS "preferredTravelDistanceKm",
+                   w.status, w.marketplace_visible AS "marketplaceVisible", w.created_at AS "createdAt"
+            FROM worker_profiles w JOIN platform_users u ON u.id=w.user_id WHERE w.id=?
+            """, id));
+        result.put("skills", jdbc.queryForList("""
+            SELECT s.id AS "skillId", s.code, s.name, s.category, ws.proficiency,
+                   ws.verification_status AS "verificationStatus", ws.verified_at AS "verifiedAt"
+            FROM worker_skills ws JOIN skills s ON s.id=ws.skill_id
+            WHERE ws.worker_id=? ORDER BY s.category,s.name
+            """, id));
+        result.put("availability", jdbc.queryForList("""
+            SELECT id, iso_weekday AS "isoWeekday", start_time AS "startTime", end_time AS "endTime",
+                   timezone, effective_from AS "effectiveFrom", effective_until AS "effectiveUntil", status
+            FROM worker_availability_rules WHERE worker_id=? ORDER BY iso_weekday,start_time
+            """, id));
+        result.put("exceptions", jdbc.queryForList("""
+            SELECT id, local_date AS "localDate", start_time AS "startTime", end_time AS "endTime",
+                   timezone, exception_type AS "exceptionType", note
+            FROM worker_availability_exceptions WHERE worker_id=? ORDER BY local_date DESC LIMIT 100
+            """, id));
+        result.put("assignments", jdbc.queryForList("""
+            SELECT a.id, a.shift_demand_id AS "shiftDemandId", d.role_title AS "roleTitle",
+                   e.display_name AS "employerName", l.name AS "locationName",
+                   a.starts_at AS "startsAt", a.ends_at AS "endsAt", a.status, a.created_at AS "createdAt"
+            FROM shift_assignments a JOIN shift_demands d ON d.id=a.shift_demand_id
+            JOIN employer_accounts e ON e.id=d.employer_id JOIN employer_locations l ON l.id=d.location_id
+            WHERE a.worker_id=? ORDER BY a.starts_at DESC LIMIT 250
+            """, id));
+        result.put("timesheets", jdbc.queryForList("""
+            SELECT ar.id, ar.shift_assignment_id AS "assignmentId", d.role_title AS "roleTitle",
+                   e.display_name AS "employerName", ar.status, ar.clocked_in_at AS "clockedInAt",
+                   ar.clocked_out_at AS "clockedOutAt", ar.total_break_minutes AS "breakMinutes",
+                   ar.worked_minutes AS "workedMinutes", ar.regular_minutes AS "regularMinutes",
+                   ar.overtime_minutes AS "overtimeMinutes", ar.total_pay AS "totalPay",
+                   ar.currency_code AS "currencyCode", ar.review_note AS "reviewNote"
+            FROM attendance_records ar JOIN shift_assignments a ON a.id=ar.shift_assignment_id
+            JOIN shift_demands d ON d.id=a.shift_demand_id JOIN employer_accounts e ON e.id=d.employer_id
+            WHERE ar.worker_id=? ORDER BY ar.clocked_in_at DESC LIMIT 250
+            """, id));
+        return result;
+    }
+
+    public Map<String,Object> shiftWorkspace(Authentication auth, UUID id) {
+        access.requirePlatformAdmin(auth);
+        Map<String,Object> result = new LinkedHashMap<>();
+        result.put("record", jdbc.queryForMap("""
+            SELECT d.id, d.tenant_id AS "tenantId", t.name AS "tenantName", d.employer_id AS "employerId",
+                   e.display_name AS "employerName", d.location_id AS "locationId", l.name AS "locationName",
+                   d.role_title AS "roleTitle", d.description, d.starts_at AS "startsAt", d.ends_at AS "endsAt",
+                   d.timezone, d.headcount, d.hourly_pay_amount AS "hourlyPayAmount",
+                   d.currency_code AS "currencyCode", d.status
+            FROM shift_demands d JOIN tenants t ON t.id=d.tenant_id
+            JOIN employer_accounts e ON e.id=d.employer_id JOIN employer_locations l ON l.id=d.location_id
+            WHERE d.id=?
+            """, id));
+        result.put("requiredSkills", jdbc.queryForList("""
+            SELECT s.id AS "skillId", s.name, s.category, r.minimum_proficiency AS "minimumProficiency", r.required
+            FROM shift_demand_required_skills r JOIN skills s ON s.id=r.skill_id
+            WHERE r.shift_demand_id=? ORDER BY r.required DESC,s.name
+            """, id));
+        result.put("assignments", jdbc.queryForList("""
+            SELECT a.id, a.worker_id AS "workerId", concat_ws(' ',w.given_name,w.family_name) AS "workerName",
+                   u.email, a.status, a.starts_at AS "startsAt", a.ends_at AS "endsAt",
+                   a.offer_expires_at AS "offerExpiresAt", a.responded_at AS "respondedAt"
+            FROM shift_assignments a JOIN worker_profiles w ON w.id=a.worker_id
+            JOIN platform_users u ON u.id=w.user_id
+            WHERE a.shift_demand_id=? ORDER BY a.created_at DESC
+            """, id));
+        result.put("timesheets", jdbc.queryForList("""
+            SELECT ar.id, ar.worker_id AS "workerId", concat_ws(' ',w.given_name,w.family_name) AS "workerName",
+                   ar.status, ar.clocked_in_at AS "clockedInAt", ar.clocked_out_at AS "clockedOutAt",
+                   ar.total_break_minutes AS "breakMinutes", ar.worked_minutes AS "workedMinutes",
+                   ar.regular_minutes AS "regularMinutes", ar.overtime_minutes AS "overtimeMinutes",
+                   ar.total_pay AS "totalPay", ar.currency_code AS "currencyCode", ar.review_note AS "reviewNote"
+            FROM attendance_records ar JOIN worker_profiles w ON w.id=ar.worker_id
+            JOIN shift_assignments a ON a.id=ar.shift_assignment_id
+            WHERE a.shift_demand_id=? ORDER BY ar.clocked_in_at DESC
+            """, id));
+        return result;
+    }
+
     @Transactional
     public Map<String, Object> createTenant(Authentication auth, String name, String slug) {
         UUID actor = access.requirePlatformAdmin(auth);
@@ -229,7 +388,7 @@ public class PlatformAdminService {
     @Transactional
     public void deleteWorker(Authentication auth, UUID id) { updateWorker(auth, id, null, null, null, "DELETED", false); }
 
-    private long count(String sql) { return jdbc.queryForObject(sql, Long.class); }
+    private long count(String sql, Object... args) { return jdbc.queryForObject(sql, Long.class, args); }
 
     private void audit(UUID actor, UUID tenant, String action, String type, UUID resource) {
         jdbc.update("""
