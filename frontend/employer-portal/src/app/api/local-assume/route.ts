@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
       headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(10000)
     });
     if (!response.ok) return NextResponse.json({ message: "Platform-admin verification failed. Stop assuming a role and retry from the admin workspace." }, { status: response.status });
-    const identities = await response.json() as Array<{ userId: string; contextType: string; displayName?: string; email?: string; tenantName?: string; role?: string }>;
+    const identities = await response.json() as Array<{ userId: string; contextType: string; displayName?: string; email?: string; tenantId?: string; tenantName?: string; role?: string }>;
     const target = identities.find(item => item.userId === input.userId && item.contextType === input.contextType);
     if (!target) return NextResponse.json({ message: "That identity is not an active employer or worker account." }, { status: 404 });
 
