@@ -13,11 +13,10 @@ test("shows employer workspace and requires OIDC sign-in", async ({ page }) => {
   await expect(page.getByText("Sign-in required")).toBeVisible();
 });
 
-test("switches to the worker web workspace", async ({ page }) => {
+test("does not expose a role workspace before authentication", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Worker workspace" }).click();
-  await expect(page.getByRole("heading", { name: "Make your availability visible" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Your worker profile" })).toBeVisible();
+  await expect(page.getByText("Sign in to open your workspace")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Worker workspace" })).toHaveCount(0);
 });
 
 test("renders the staffing dashboard and calendar", async ({ page }) => {
