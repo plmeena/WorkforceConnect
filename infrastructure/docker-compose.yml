@@ -5,9 +5,10 @@ services:
     environment:
       POSTGRES_DB: workforceconnect
       POSTGRES_USER: workforceconnect
-      POSTGRES_PASSWORD: workforceconnect
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-workforceconnect}
+    # Bind to loopback only. Never expose PostgreSQL through Cloudflare Tunnel or router port forwarding.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - workforceconnect-postgres-data:/var/lib/postgresql/data
     healthcheck:
