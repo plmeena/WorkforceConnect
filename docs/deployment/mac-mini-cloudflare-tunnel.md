@@ -183,7 +183,7 @@ Then:
 - Confirm database port 5432 is not reachable from the internet.
 - Confirm the existing marketing site still works at `https://workanytime.org`.
 
-The API health endpoint is intentionally public for uptime checks; it must not expose sensitive environment/configuration data. All business API endpoints must require valid JWTs.
+The API health endpoint is intentionally public for uptime checks; it must not expose sensitive environment/configuration data. All business API endpoints must require valid JWTs. The calendar subscription route `/api/v1/calendar/{token}` is an intentional exception: its high-entropy URL is a bearer credential granting read-only access to that worker's shifts. Treat the URL as a password, do not publish it in logs or tickets, and revoke/regenerate it if disclosed.
 
 ## 6. Operations and recovery
 
