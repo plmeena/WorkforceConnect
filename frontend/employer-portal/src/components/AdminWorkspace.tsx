@@ -154,7 +154,7 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
   const detailRecord=(detail?.data.record??{}) as Row;
   const detailTitle=String(detailRecord.displayName??detailRecord.name??detailRecord.roleTitle??detailRecord.givenName??titles[detail?.kind??section]);
   return <section className="admin-workspace">
-    <aside className="admin-nav"><div className="admin-nav-title">PLATFORM CONTROL</div>{sections.map(s=><button key={s.id} className={section===s.id?"admin-nav-item selected":"admin-nav-item"} onClick={()=>setSection(s.id)}><span>{s.label}</span>{section===s.id&&<b>›</b>}</button>)}
+    <aside className="admin-nav"><div className="admin-nav-title">PLATFORM CONTROL</div>{sections.map(s=><button key={s.id} className={section===s.id?"admin-nav-item selected":"admin-nav-item"} onClick={()=>{setDetail(null);setSection(s.id);}}><span>{s.label}</span>{section===s.id&&<b>›</b>}</button>)}
       <div className="admin-nav-foot">Restricted administrator access</div>
     </aside>
     <div className="admin-main">
@@ -168,7 +168,7 @@ export default function AdminWorkspace({busy,onNotice}:{busy:boolean;onNotice:(m
       </div>:section==="overview"?<>
         <div className="admin-metrics">{metrics.map(([label,key])=><article className="admin-metric" key={key}><span>{label}</span><strong>{summary[key]===undefined?"—":String(summary[key])}</strong></article>)}</div>
         <div className="admin-callout"><strong>Platform-wide visibility</strong><p>Browse every organization, employer, location, worker profile and shift demand. Administrative changes are recorded in the audit trail. Deletion deactivates records rather than removing historical data.</p></div>
-        <div className="admin-quick-links">{sections.slice(1).map(s=><button key={s.id} onClick={()=>setSection(s.id)}>{s.label}<span>Open directory →</span></button>)}</div>
+        <div className="admin-quick-links">{sections.slice(1).map(s=><button key={s.id} onClick={()=>{setDetail(null);setSection(s.id);}}>{s.label}<span>Open directory →</span></button>)}</div>
       </>:<>
         {section==="tenants"&&<form className="admin-create" onSubmit={createTenant}><strong>Create organization</strong><input value={tenantName} onChange={e=>setTenantName(e.target.value)} placeholder="Organization name" required/><input value={tenantSlug} onChange={e=>setTenantSlug(e.target.value)} placeholder="unique-url-slug" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required/><button className="button button-small" disabled={busy}>Create</button></form>}
         {section==="employers"&&<form className="admin-create" onSubmit={createEmployer}><strong>Create employer</strong><input value={employerTenantId} onChange={e=>setEmployerTenantId(e.target.value)} placeholder="Organization ID" required/><input value={employerLegalName} onChange={e=>setEmployerLegalName(e.target.value)} placeholder="Legal name" required/><input value={employerDisplayName} onChange={e=>setEmployerDisplayName(e.target.value)} placeholder="Display name" required/><button className="button button-small" disabled={busy}>Create</button></form>}
