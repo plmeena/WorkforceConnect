@@ -3,6 +3,7 @@ package com.workforceconnect.platform.attendance;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.*;
+import java.sql.Timestamp;
 import java.util.*;
 import com.workforceconnect.platform.identity.IdentityService;
 import com.workforceconnect.platform.tenant.TenantAccessService;
@@ -35,7 +36,7 @@ public class AttendanceService {
         UUID attendanceId = jdbc.queryForObject("""
             INSERT INTO attendance_records(tenant_id, shift_assignment_id, worker_id, clocked_in_at)
             VALUES (?, ?, ?, ?) RETURNING id
-            """, UUID.class, a.get("tenantId"), assignmentId, workerId, now);
+            """, UUID.class, a.get("tenantId"), assignmentId, workerId, Timestamp.from(now));
         audit((UUID)a.get("tenantId"), userId, "WORKER_CLOCKED_IN", attendanceId);
         return Map.of("attendanceId", attendanceId, "assignmentId", assignmentId,
             "status", "CLOCKED_IN", "clockedInAt", now.toString());
@@ -79,7 +80,7 @@ public class AttendanceService {
         Instant in = (Instant)record.get("clockedInAt");
         if (!now.isAfter(in)) throw new IllegalStateException("Clock-out must be after clock-in");
         jdbc.update("UPDATE attendance_records SET clocked_out_at=?, status='CLOCKED_OUT', updated_at=now() WHERE id=?",
-            now, attendanceId);
+            Timestamp.from(now), attendanceId);
         Map<String,Object> totals = calculateMinutes(attendanceId, in, now);
         jdbc.update("""
             UPDATE attendance_records SET total_break_minutes=?, worked_minutes=?, updated_at=now()
@@ -110,7 +111,7 @@ public class AttendanceService {
             UPDATE attendance_records SET clocked_in_at=?, clocked_out_at=?,
                 total_break_minutes=?, worked_minutes=?, updated_at=now()
             WHERE id=? AND status='REJECTED'
-            """, correctedClockIn, correctedClockOut, totals.get("unpaidBreakMinutes"),
+            """, Timestamp.from(correctedClockIn), Timestamp.from(correctedClockOut), totals.get("unpaidBreakMinutes"),
             totals.get("workedMinutes"), attendanceId);
         audit((UUID)record.get("tenantId"), userId, "TIMESHEET_CORRECTED", attendanceId);
         return Map.of("attendanceId", attendanceId, "status", "REJECTED",
@@ -179,7 +180,7 @@ public class AttendanceService {
             JOIN shift_assignments sa ON sa.id=ar.shift_assignment_id
             WHERE ar.tenant_id=? AND ar.worker_id=? AND ar.status='APPROVED'
               AND ar.clocked_in_at >= ? AND ar.clocked_in_at < ? AND ar.id<>?
-            """, Integer.class, tenantId, record.get("workerId"), weekStart, weekEnd, attendanceId);
+            """, Integer.class, tenantId, record.get("workerId"), Timestamp.from(weekStart), Timestamp.from(weekEnd), attendanceId);
         int threshold = (Integer)policy.get("threshold");
         int regular = Math.max(0, Math.min(worked, threshold - prior));
         int overtime = worked - regular;
@@ -269,7 +270,7 @@ public class AttendanceService {
             WHERE ar.tenant_id=? AND ar.status='APPROVED'
               AND ar.clocked_out_at >= ? AND ar.clocked_out_at < ?
             ORDER BY ar.clocked_out_at
-            """,tenantId,from.atStartOfDay(ZoneOffset.UTC).toInstant(),to.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant());
+            """,tenantId,Timestamp.from(from.atStartOfDay(ZoneOffset.UTC).toInstant()),Timestamp.from(to.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant()));
         StringBuilder csv=new StringBuilder("worker_id,worker_name,clocked_in_at,clocked_out_at,worked_minutes,regular_minutes,overtime_minutes,hourly_rate,regular_pay,overtime_pay,total_pay,currency,role,location\n");
         for(Map<String,Object> r:rows){
             csv.append(csv(r.get("worker_id"))).append(',').append(csv(Objects.toString(r.get("given_name"),"")+" "+Objects.toString(r.get("family_name"),""))).append(',')
