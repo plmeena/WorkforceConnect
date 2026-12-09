@@ -182,7 +182,7 @@ export default function Home() {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     await run(() => api<Record<string, unknown>>("/api/v1/tenants", { method: "POST", body: JSON.stringify({ name: data.get("name"), slug: data.get("slug") }) }), "Tenant created.", value => {
-      const id = recordId(value); if (id) { setTenantId(id); sessionStorage.setItem("wc-tenant-id", id); }
+      const id = recordId(value); if (id) { setTenantId(id); sessionStorage.setItem("wc-tenant-id", id); setUserRoles(old => old.includes("EMPLOYER") ? old : [...old, "EMPLOYER"]); setMode("employer"); }
     });
   }
 
@@ -236,7 +236,7 @@ export default function Home() {
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await run(() => api("/api/v1/workers/me", { method: "PUT", body: JSON.stringify({ ...profile, preferredTravelDistanceKm: Number(profile.preferredTravelDistanceKm) }) }), "Worker profile saved.");
+    await run(() => api("/api/v1/workers/me", { method: "PUT", body: JSON.stringify({ ...profile, preferredTravelDistanceKm: Number(profile.preferredTravelDistanceKm) }) }), "Worker profile saved.", () => { setUserRoles(old => old.includes("WORKER") ? old : [...old, "WORKER"]); setMode("worker"); });
   }
 
   async function saveSkills() {
@@ -274,8 +274,8 @@ export default function Home() {
         <div className="intro-stat"><strong>01</strong><span>Retail & restaurants first</span></div>
       </section>
       <section className="connection panel">
-        <div className="section-heading"><div><p className="eyebrow">SECURE API CONNECTION</p><h2>Organization sign-in</h2></div><span className={configured ? "status status-ready" : "status"}>{configured ? "Authenticated" : "Sign-in required"}</span></div>
-        <div className="connection-form"><p className="subtle">{localAuthEnabled ? "Local development mode: use the synthetic local developer identity. Do not enable this mode outside your isolated machine." : "Sign in through your organization’s OIDC identity provider. API access tokens remain server-side in an encrypted session cookie."}</p><AuthControls />{configured && <button className="button button-secondary" disabled={busy} onClick={connect}>Verify API access</button>}</div>
+        <div className="section-heading"><div><p className="eyebrow">SECURE API CONNECTION</p><h2>Sign in to WorkAnyTime</h2></div><span className={configured ? "status status-ready" : "status"}>{configured ? "Authenticated" : "Sign-in required"}</span></div>
+        <div className="connection-form"><p className="subtle">{localAuthEnabled ? "Local development mode: use the synthetic local developer identity. Do not enable this mode outside your isolated machine." : "Sign in securely to access the workspace assigned to your account. Your available workspaces are determined by your active platform roles."}</p><AuthControls />{configured && <button className="button button-secondary" disabled={busy} onClick={connect}>Verify API access</button>}</div>
         {identity && <p className="subtle">Authenticated API identity verified.</p>}
         <p className="hint">{localAuthEnabled ? "The local profile bypasses API authentication only. Tenant membership and role permissions are still enforced." : "Configure the OIDC issuer, client ID, client secret and server-side API URL in the deployment environment. The backend continues to enforce tenant membership and permissions."}</p>
       </section>
