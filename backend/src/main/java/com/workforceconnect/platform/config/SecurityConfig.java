@@ -29,6 +29,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
     @Value("${OIDC_ISSUER_URI:}")
     private String issuerUri;
+    @Value("${GOOGLE_OIDC_CLIENT_ID:}")
+    private String googleClientId;
     @Value("${OIDC_AUDIENCE:api://default}")
     private String audience;
     @Value("${workforceconnect.security.allowed-origins:}")
@@ -38,6 +40,9 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        if (googleClientId == null || googleClientId.isBlank()) {
+            throw new IllegalStateException("GOOGLE_OIDC_CLIENT_ID must be configured before starting the hosted application.");
+        }
         http.csrf(csrf -> csrf.disable())
             .cors(Customizer.withDefaults())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
