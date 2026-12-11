@@ -17,7 +17,7 @@ OIDC_SCOPES=openid,profile,email
 WORKFORCECONNECT_WEB_BASE_URL=http://localhost:3000
 ```
 
-This example uses Google's issuer, but the same application code supports any standards-compliant OIDC issuer with discovery metadata and a compatible confidential Authorization Code client. For example, replace the issuer and client credentials with the issuer and web client values from Okta, Keycloak, Microsoft Entra ID or Auth0. Do not use a provider-specific endpoint URL; use the issuer URI published by the provider.
+This example uses Google's issuer, but the same application code supports any standards-compliant OIDC issuer with discovery metadata and a compatible confidential Authorization Code client. To switch providers, change only `OIDC_ISSUER_URI`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` (and the display label); keep `OIDC_DEFAULT_REGISTRATION_ID=primary` and the portal registration ID unchanged. For example, replace those values with the issuer and web-client values from Okta, Keycloak, Microsoft Entra ID or Auth0. Do not use a provider-specific authorization/token endpoint; use the issuer URI published by the provider. No Java code or business logic changes are required.
 
 The backend resolves OIDC discovery metadata to obtain authorization, token, user-info and JWKS endpoints. It validates the OIDC response through Spring Security. Provider client secrets must remain in the backend environment or secret manager; never put them in Next.js public variables, a mobile app, or Git.
 
@@ -61,7 +61,7 @@ WORKFORCECONNECT_PUBLIC_API_URL=https://api.workanytime.org
 WORKFORCECONNECT_OIDC_REGISTRATION_ID=primary
 ```
 
-The portal registration ID must match the backend's `OIDC_DEFAULT_REGISTRATION_ID`. The BFF forwards the HttpOnly session cookie and CSRF header server-to-server. Provider tokens are never exposed to browser JavaScript.
+The portal registration ID must match the backend's `OIDC_DEFAULT_REGISTRATION_ID`. The portal button label is display-only and can be set with `NEXT_PUBLIC_WORKFORCECONNECT_OIDC_PROVIDER_LABEL`; it does not select or validate a provider. The BFF forwards the HttpOnly session cookie and CSRF header server-to-server. Provider tokens are never exposed to browser JavaScript.
 
 ## Supporting more than one provider
 
@@ -114,6 +114,8 @@ Native clients must use Authorization Code + PKCE and secure platform storage. O
 - Use HTTPS for portal and API hostnames.
 - Set `SESSION_COOKIE_SECURE=true` and `SERVER_SERVLET_SESSION_COOKIE_DOMAIN=.workanytime.org`.
 - Keep provider secrets on the backend only.
+- Configure the same registration ID in the portal and backend; provider brand names must never be used as application logic or role identifiers.
+- Before changing issuers for existing users, plan account linking/migration because the external issuer + subject pair changes.
 - Keep the local Spring profile and both local auth bypass flags disabled on any public host.
 - Use a durable/shared Spring Session store before horizontally scaling the backend.
 - Keep CSRF protection enabled for all session-authenticated state-changing requests.
