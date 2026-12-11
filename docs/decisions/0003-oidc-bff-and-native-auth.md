@@ -1,6 +1,6 @@
 # ADR 0003: Provider-independent OIDC authentication for web and native clients
 
-- Status: Accepted; provider-neutral browser implementation in progress
+- Status: Accepted; provider-neutral browser implementation implemented, with expanded validation coverage in progress
 - Date: 2026-12-09
 
 ## Context

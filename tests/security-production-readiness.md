@@ -3,6 +3,13 @@
 Use synthetic tenants, workers, employers and credentials only.
 
 ## Authentication and authorization
+- [ ] OIDC login succeeds using issuer discovery with Google, Okta, Microsoft Entra ID, Keycloak or Auth0 configuration; no provider-specific Java changes are required.
+- [ ] A provider switch updates issuer/client configuration and callback registration only; the portal registration ID and backend default registration ID match.
+- [ ] Invalid issuer metadata, callback state/nonce mismatch, invalid signature and expired ID token are rejected.
+- [ ] Login creates an HttpOnly, SameSite=Lax session cookie; Secure and domain attributes are correct in production.
+- [ ] Logout invalidates the server-side session and clears the browser cookie.
+- [ ] Session-authenticated POST/PUT/PATCH/DELETE requests without a valid CSRF token receive 403; valid BFF-forwarded CSRF tokens succeed.
+- [ ] Matching email from a second issuer does not auto-link or merge an existing platform account.
 - [ ] Missing, malformed, expired and wrong-issuer JWTs receive 401.
 - [ ] A valid token resolves exactly one platform identity using issuer + subject.
 - [ ] A tenant member cannot read or mutate another tenant's records.
