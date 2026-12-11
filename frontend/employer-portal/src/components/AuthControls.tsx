@@ -4,6 +4,7 @@ import { signIn, signOut, useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 
 const localAuthEnabled = process.env.NEXT_PUBLIC_WORKFORCECONNECT_LOCAL_AUTH_BYPASS === "true";
+const oidcProviderLabel = process.env.NEXT_PUBLIC_WORKFORCECONNECT_OIDC_PROVIDER_LABEL?.trim() || "your identity provider";
 
 export default function AuthControls() {
   const { data: localSession, status: localStatus } = useSession();
@@ -64,6 +65,6 @@ export default function AuthControls() {
     </button>;
   }
   return <button className="button" aria-label="Sign in" onClick={() => { window.location.assign("/api/auth/login"); }}>
-    Continue with Google
+    Continue with {oidcProviderLabel}
   </button>;
 }
