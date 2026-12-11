@@ -25,9 +25,6 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     const session = await getServerSession(authOptions);
     if (!session) return NextResponse.json({ message: "Authentication required" }, { status: 401 });
   }
-  else if (!request.cookies.get("WATSESSION") && !request.cookies.get("JSESSIONID")) {
-    return NextResponse.json({ message: "Authentication required" }, { status: 401 });
-  }
 
   const { path } = await context.params;
   const apiBase = process.env.WORKFORCECONNECT_API_BASE_URL;
@@ -39,8 +36,8 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const headers = new Headers({
     Accept: request.headers.get("accept") ?? "application/json"
   });
-  // Production browser sessions are created by Spring Security on api.workanytime.org.
-  // The shared-domain HttpOnly cookie is forwarded server-to-server and never exposed to JS.
+  // Forward the browser's HttpOnly Spring session cookie unchanged. Spring Security,
+  // not this proxy, is the authority that validates whether the session is authenticated.
   const cookie = request.headers.get("cookie");
   if (cookie) headers.set("Cookie", cookie);
   const origin = request.headers.get("origin");
@@ -64,7 +61,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     signal: AbortSignal.timeout(30_000)
   });
   const responseHeaders = new Headers();
-  for (const name of ["content-type", "content-disposition", "x-request-id", "set-cookie"]) {
+  for (const name of ["content-type", "content-disposition", "x-request-id", "set-cookie", "location"]) {
     const value = upstream.headers.get(name);
     if (value) responseHeaders.set(name, value);
   }
