@@ -1,7 +1,7 @@
 # Backend
 
 ## Current implementation
-Java 25 / Spring Boot modular monolith. By default, API endpoints require an OIDC JWT, except the private token-authenticated ICS feed. The default profile validates JWT signature, issuer, time claims and audience. An explicitly activated `local` profile disables JWT authentication only for isolated local development and supplies a synthetic `local-dev-user`; never activate it in shared, staging or production environments.
+Java 25 / Spring Boot modular monolith. The hosted browser portal authenticates through Spring Security OIDC login and a server-side session. Optional API bearer-token validation is separately enabled only when an API JWT issuer and audience are configured; the private ICS feed uses its own token. An explicitly activated `local` profile disables JWT authentication only for isolated local development and supplies a synthetic `local-dev-user`; never activate it in shared, staging or production environments.
 
 ### Implemented endpoints
 
@@ -98,7 +98,7 @@ SPRING_PROFILES_ACTIVE=local mvn spring-boot:run
 
 ```bash
 export OIDC_DEFAULT_REGISTRATION_ID=primary
-export OIDC_ISSUER_URI="https://accounts.google.com"
+export OIDC_ISSUER_URI="https://accounts.google.com" # Example only; replace with your chosen OIDC issuer
 export OIDC_CLIENT_ID="your-oidc-web-client-id"
 export OIDC_CLIENT_SECRET="your-oidc-web-client-secret"
 export OIDC_CLIENT_AUTH_METHOD=client_secret_basic
@@ -106,7 +106,7 @@ export WORKFORCECONNECT_WEB_BASE_URL="http://localhost:3000"
 mvn spring-boot:run
 ```
 
-The portal starts login at `/oauth2/authorization/primary`; Spring Security discovers issuer metadata and handles the callback at `/login/oauth2/code/primary`. To switch to another OIDC provider, change the issuer and client credentials (and register the matching callback); application code remains unchanged. See [provider-neutral OIDC setup](../docs/security/oidc-provider-setup.md).
+The portal starts login at `/oauth2/authorization/primary`; Spring Security discovers issuer metadata and handles the callback at `/login/oauth2/code/primary`. To switch to another OIDC provider, change the issuer and client credentials (and register the matching callback); Java and business logic remain unchanged. The portal button label is configurable with `NEXT_PUBLIC_WORKFORCECONNECT_OIDC_PROVIDER_LABEL`. See [provider-neutral OIDC setup](../docs/security/oidc-provider-setup.md).
 
 Flyway applies versioned migrations at startup. Do not use production data or credentials locally. The GitHub Actions backend workflow runs `mvn verify` on Java 25 with PostgreSQL 16 and executes a clean-database migration smoke test through V9.
 
